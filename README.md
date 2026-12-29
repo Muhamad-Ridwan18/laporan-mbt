@@ -31,6 +31,10 @@ Semua data ada di `DATA_DIR` dan tidak pernah masuk repo ini. Foto bisa memuat d
 
 Tidak ada login. Mengganti `KUNCI_LINK` mematikan link lama di semua perangkat.
 
+## Permintaan client di Task SIMRS
+
+Selain Tugas, Status, Tanggal Selesai, dan PIC, halaman ini punya kolom Modul, Prioritas, dan Sumber. Penjelasan panjang (kondisi, masalah, alasan, hasil yang diharapkan, dan catatan developer) dibuka lewat "Lihat detail" di baris tugas.
+
 ## Dipasang sebagai aplikasi
 
 Tombol "Pasang aplikasi" memasang situs ini di komputer atau HP dengan ikon sendiri (butuh HTTPS). Aplikasi selalu mengambil tampilan dan data dari server. Yang disimpan `sw.js` untuk dipakai tanpa koneksi hanya halaman pemberitahuan `luring.html`, bukan data atau foto.

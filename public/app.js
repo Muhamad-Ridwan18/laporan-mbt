@@ -2,11 +2,14 @@
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const TUGAS={unit:'tugas',judul:['tugas'],tutup:['Sudah'],st:{'Belum':'#e2e6ea','On Progress':'#fde68a','Sudah':'#bbf7d0'},
  kolom:[['tugas','Tugas','t',560],['status','Status','o',160],['selesai','Tanggal Selesai','d',140],['pic','PIC','s',150]],tip:'Klik sel lalu ketik. Tanggal selesai terisi sendiri saat status menjadi Sudah.'}
+const PRIORITAS={'High':'#fecaca','Medium':'#fde68a','Low':'#dbeafe'}
+// Penjelasan panjang dibuka lewat "Lihat detail", supaya tabelnya tetap ringkas.
+const DETAIL=[['diajukan','Tanggal Pengajuan','d'],['jenis','Jenis Perubahan','s'],['kondisi','Kondisi Sistem Saat Ini','t'],['masalah','Permasalahan yang Ditemukan','t'],['alasan','Alasan Perubahan','t'],['hasil','Hasil yang Diharapkan','t'],['catatan','Catatan Developer','t']]
 // kunci, judul, jenis, lebar
 const T={keluhan:{nama:'Laporan keluhan faskes',unit:'keluhan',judul:['masalah','faskes'],tutup:['Selesai','Dibatalkan'],st:{'Baru':'#dbeafe','Diverifikasi':'#d5dfee','Dalam Pengerjaan':'#fde68a','Menunggu Faskes':'#ffe0b0','Selesai':'#bbf7d0','Dibatalkan':'#fecaca'},
  kolom:[['tanggal','Tanggal Laporan','d',125],['faskes','Nama Faskes','s',190],['pelapor','Nama Pelapor','s',125],['masalah','Isu / Masalah','t',280],['website','Website','w',165],['before','Foto Before','p',260],['pic','PIC / Petugas','s',120],['status','Status Pengerjaan','o',185],['mulai','Tanggal Mulai','d',115],['target','Target Selesai','d',115],['selesai','Tanggal Selesai','d',115],['after','Foto After','p',260],['catatan','Catatan Pengerjaan','t',280],['update','Update Terakhir','t',240]],tip:'Klik sel lalu ketik. Status, website, dan tanggal terbuka sekali klik. Enter turun, Tab ke kanan. Klik sel foto lalu Ctrl+V untuk menempel gambar.'},
- simrs:{...TUGAS,nama:'Task SIMRS'},klikmedis:{...TUGAS,nama:'Task Klikmedis'}}[TABEL]
-const ST=T.st,C=T.kolom.map(([k,n,t,w])=>({k,n,t,w})),FOTO=C.filter(c=>c.t==='p').map(c=>c.k),LEBAR=TABEL==='keluhan'?'lebar':'lebar-'+TABEL
+ simrs:{...TUGAS,nama:'Task SIMRS',detail:DETAIL,kolom:[...TUGAS.kolom,['modul','Modul','s',210],['prioritas','Prioritas','o',130],['sumber','Sumber','s',170]],tip:TUGAS.tip+' Penjelasan panjang ada di Detail.'},klikmedis:{...TUGAS,nama:'Task Klikmedis'}}[TABEL]
+const ST=T.st,C=T.kolom.map(([k,n,t,w])=>({k,n,t,w})),FOTO=C.filter(c=>c.t==='p').map(c=>c.k),DT=(T.detail||[]).map(([k,n,t])=>({k,n,t})),opsi=c=>c.k==='prioritas'?PRIORITAS:ST,LEBAR=TABEL==='keluhan'?'lebar':'lebar-'+TABEL
 const TX=C.filter(c=>c.t!=='p').map(c=>c.k),WARNA=['#dbeafe','#e9d8fd','#ccf2ea','#fde2cf','#fbd5e5','#e2ebb5'],IMG=['image/png','image/jpeg','image/webp','image/gif'],B=$('bd'),W=$('wrap'),E=$('ed'),P=$('pop')
 const FOTOSAJA=FOTO.length?'Gambar hanya bisa masuk ke kolom Foto Before atau Foto After.':'Halaman ini tidak punya kolom foto.'
 let SITES=[],db=null,assets=null,dl=null,srv=new Map(),pend={},send={},run={},fresh=false,live=false,can=false,rows=[],shown=[],cache=new Map(),undo=[],cur={r:0,c:0},anc={r:0,c:0},full=false,ed=null,opt=[],hi=-1,cal=null,dragSel=false
@@ -19,9 +22,9 @@ const today=()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth()+1,d.
 const show=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?s.split('-').reverse().join('/'):''
 function parse(s){s=s.trim();if(!s)return'';let m=/^(\d{4})-(\d\d?)-(\d\d?)$/.exec(s),y,o,d;if(m)[,y,o,d]=m;else{m=/^(\d\d?)[\/\-. ](\d\d?)(?:[\/\-. ](\d{2}|\d{4}))?$/.exec(s);if(!m)return null;[,d,o,y]=m;y=y||new Date().getFullYear();if(+y<100)y=2000+ +y}
  const t=new Date(+y,o-1,+d);return t.getMonth()===o-1&&t.getDate()===+d?iso(+y,+o,+d):null}
-const clean=(c,v)=>{v=String(v??'').trim();if(c.t==='d')return parse(v);if(c.t==='o'){if(!v)return'';return Object.keys(ST).find(s=>s.toLowerCase()===v.toLowerCase())??null}if(c.t==='w')return SITES.find(s=>s.toLowerCase()===v.toLowerCase())??v.replace(/\s+/g,' ');return c.t==='s'?v.replace(/\s*\n\s*/g,' '):v}
+const clean=(c,v)=>{v=String(v??'').trim();if(c.t==='d')return parse(v);if(c.t==='o'){if(!v)return'';return Object.keys(opsi(c)).find(s=>s.toLowerCase()===v.toLowerCase())??null}if(c.t==='w')return SITES.find(s=>s.toLowerCase()===v.toLowerCase())??v.replace(/\s+/g,' ');return c.t==='s'?v.replace(/\s*\n\s*/g,' '):v}
 const src=p=>'/foto/'+encodeURIComponent(p.id),rot=p=>((+p.rot||0)%360+360)%360
-const warn=t=>{$('warn').textContent=t||'';$('warn').hidden=!t}
+const warn=t=>{$('warn').textContent=t||'';$('warn').hidden=!t;$('dnote').textContent=t||$('save').textContent}
 const bad=e=>e?.pesan?'Perubahan tidak tersimpan. '+e.pesan:'Perubahan terakhir tidak tersimpan. Periksa koneksi, lalu isi lagi.'
 
 /* data */
@@ -38,7 +41,7 @@ async function pump(id){if(run[id])return;run[id]=1;note()
  while(pend[id]){const u=send[id]=pend[id];pend[id]=null;try{const d=db.doc('keluhan/'+id);if(srv.has(id))await d.update(u);else{const h=await d.set(u);if(h?.no)u.no=h.no;if(!srv.has(id))srv.set(id,u)}warn()}catch(e){warn(bad(e));pend[id]=null}
   srv.has(id)&&send[id]&&$('warn').hidden&&srv.set(id,{...srv.get(id),...u});send[id]=null}
  run[id]=0;note();draw()}
-function note(){$('save').textContent=Object.values(run).some(Boolean)?'Menyimpan':fresh&&can?'Semua perubahan tersimpan':''}
+function note(){$('save').textContent=Object.values(run).some(Boolean)?'Menyimpan':fresh&&can?'Semua perubahan tersimpan':'';if($('warn').hidden)$('dnote').textContent=$('save').textContent}
 function otomatis(list){const o=[...list],ada=(id,k)=>list.some(x=>x.id===id&&x.k===k)
  for(const id of new Set(list.map(x=>x.id))){const r=get(id),v=k=>list.find(x=>x.id===id&&x.k===k)?.v??r?.[k]??'';let s=v('status')
   if(!r&&v('tugas')&&!s){s='Belum';o.push({id,k:'status',v:s})}
@@ -58,14 +61,14 @@ document.querySelector(`nav a[href="${{simrs:'/task-simrs',klikmedis:'/task-klik
 function widths(){$('cg').innerHTML='<col style="width:46px">'+C.map(c=>`<col style="width:${c.w}px">`).join('')}
 $('hd').innerHTML='<th>No.</th>'+C.map((c,i)=>`<th>${c.n}<i data-w="${i}"></i></th>`).join('')
 const link=t=>esc(t).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)
-const warna=(c,v)=>!v?'none':c.t==='o'?ST[v]||'#e2e6ea':SITES.includes(v)?WARNA[SITES.indexOf(v)%WARNA.length]:'#e2e6ea'
+const warna=(c,v)=>!v?'none':c.t==='o'?opsi(c)[v]||'#e2e6ea':SITES.includes(v)?WARNA[SITES.indexOf(v)%WARNA.length]:'#e2e6ea'
 function cell(r,c){const v=r?.[c.k]
  if(c.t==='p')return `<td><div class="ph">${(v||[]).map((p,i)=>`<button class="th" tabindex="-1" data-ph="${i}" aria-label="Buka ${c.n} ${i+1}" style="--r:${rot(p)}deg"><img src="${esc(src(p))}" alt="" data-r="${rot(p)}"></button>`).join('')}${can&&assets?'<button class="add" tabindex="-1">+ Foto</button>':''}</div></td>`
  if(c.t==='o'||c.t==='w')return `<td><button tabindex="-1" class="st${v?' f':''}" style="--c:${warna(c,v)}">${esc(v)||'&nbsp;'}</button></td>`
  if(c.t==='d'){const l=c.k==='target'&&v&&v<today()&&!T.tutup.includes(r.status);return `<td class="d${l?' late':''}"${l?' title="Lewat target"':''}>${show(v)}</td>`}
- return `<td class="t">${link(v)}</td>`}
+ return `<td class="t">${link(v)}${c.k==='tugas'&&r&&DT.length?DT.some(d=>r[d.k])?'<button class="dt" tabindex="-1">Lihat detail</button>':can?'<button class="dt kosong" tabindex="-1">+ Detail</button>':'':''}</td>`}
 function draw(){build();const q=$('q').value.trim().toLowerCase(),f=$('fs').value
- const hit=rows.filter(r=>(!f||(f==='-'?!T.tutup.includes(r.status):r.status===f))&&(!q||[r.no,...TX.map(k=>C.find(c=>c.k===k).t==='d'?show(r[k]):r[k])].join(' ').toLowerCase().includes(q)))
+ const hit=rows.filter(r=>(!f||(f==='-'?!T.tutup.includes(r.status):r.status===f))&&(!q||[r.no,...TX.map(k=>C.find(c=>c.k===k).t==='d'?show(r[k]):r[k]),...DT.map(d=>r[d.k]||'')].join(' ').toLowerCase().includes(q)))
  shown=live&&can&&!q&&!f?[...hit.map(r=>[r.no,r.id]),...blanks].sort((a,b)=>a[0]-b[0]).map(x=>x[1]):hit.map(r=>r.id)
  const seen=new Set(shown);for(const [id,x] of cache)if(!seen.has(id)){x.tr.remove();cache.delete(id)}
  shown.forEach((id,i)=>{const r=get(id),h=`<th>${esc(r?r.no:noBlank(id))}</th>`+C.map(c=>cell(r,c)).join('');let x=cache.get(id)
@@ -74,7 +77,7 @@ function draw(){build();const q=$('q').value.trim().toLowerCase(),f=$('fs').valu
   if(B.children[i]!==x.tr)B.insertBefore(x.tr,B.children[i]||null)})
  $('tb').classList.toggle('fz',shown.length<300)
  $('cnt').textContent=live?(hit.length===rows.length?`${rows.length} ${T.unit}`:`${hit.length} dari ${rows.length} ${T.unit}`):$('cnt').textContent
- cur.r=Math.min(cur.r,Math.max(0,shown.length-1));anc.r=Math.min(anc.r,Math.max(0,shown.length-1));paint();if(ed)place()}
+ cur.r=Math.min(cur.r,Math.max(0,shown.length-1));anc.r=Math.min(anc.r,Math.max(0,shown.length-1));paint();if(ed)place();segarkan()}
 const td=(r,c)=>B.children[r]?.children[c+1]
 const box=()=>({a:Math.min(cur.r,anc.r),b:Math.max(cur.r,anc.r),c:full?0:Math.min(cur.c,anc.c),d:full?C.length-1:Math.max(cur.c,anc.c)})
 function paint(){B.querySelectorAll('.in,.cur').forEach(e=>e.classList.remove('in','cur'));B.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))
@@ -100,10 +103,10 @@ function pop(){if(P.hidden)return;const x=E.offsetLeft,y=E.offsetTop,h=P.offsetH
 function menu(){const c=ed.c,q=E.value.trim().toLowerCase();hi=-1;opt=[]
  if(c.t==='d'){const [y,m]=cal.split('-').map(Number),d1=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate(),pk=parse(E.value),t=today()
   P.innerHTML=`<div class="cal"><div><button data-m="-1" tabindex="-1" aria-label="Bulan sebelumnya">‹</button>${new Date(y,m-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})}<button data-m="1" tabindex="-1" aria-label="Bulan berikutnya">›</button></div><section>${['Sn','Sl','Rb','Km','Jm','Sb','Mg'].map(x=>`<span>${x}</span>`).join('')}${'<span></span>'.repeat(d1)}${Array.from({length:n},(_,i)=>{const s=iso(y,m,i+1);return `<button tabindex="-1" data-d="${s}" class="${s===pk?'pick':s===t?'now':''}">${i+1}</button>`}).join('')}</section><button data-d="${t}" tabindex="-1">Hari ini</button></div>`;P.hidden=false}
- else if(c.t==='o'||c.t==='s'){const all=c.t==='o'?Object.keys(ST):[...new Set(rows.map(r=>r[c.k]).filter(Boolean))]
+ else if(c.t==='o'||c.t==='s'){const all=c.t==='o'?Object.keys(opsi(c)):[...new Set(rows.map(r=>r[c.k]).filter(Boolean))]
   opt=all.filter(o=>!ed.typed||!q||o.toLowerCase().includes(q));if(c.t==='s'&&opt.length===1&&opt[0].toLowerCase()===q)opt=[]
   if(c.t==='o'){if(ed.typed&&q&&opt.length)hi=0;if(!ed.typed)opt=[...opt,'']}opt=opt.slice(0,40)
-  P.innerHTML=opt.map((o,i)=>`<button data-o="${i}" tabindex="-1" class="${i===hi?'hi':''}">${c.t==='o'?(o?`<span style="--c:${ST[o]}">${esc(o)}</span>`:'Kosongkan'):esc(o)}</button>`).join('');P.hidden=!opt.length}
+  P.innerHTML=opt.map((o,i)=>`<button data-o="${i}" tabindex="-1" class="${i===hi?'hi':''}">${c.t==='o'?(o?`<span style="--c:${opsi(c)[o]}">${esc(o)}</span>`:'Kosongkan'):esc(o)}</button>`).join('');P.hidden=!opt.length}
  else if(c.t==='w'){const same=SITES.some(o=>o.toLowerCase()===q);opt=SITES.filter(o=>!ed.typed||!q||o.toLowerCase().includes(q));if(ed.typed&&q){if(!same)opt.push({add:E.value.trim().replace(/\s+/g,' ')});hi=Math.max(0,opt.findIndex(o=>o.add||o.toLowerCase()===q))}else opt.push('',{ask:1})
   P.innerHTML=opt.map((o,i)=>o.ask||o.add?`<button data-o="${i}" tabindex="-1" class="plus${i===hi?' hi':''}">${o.add?'Tambah "'+esc(o.add)+'"':'+ Tambah pilihan'}</button>`:o?`<div class="op"><button data-o="${i}" tabindex="-1" class="${i===hi?'hi':''}"><span style="--c:${warna(c,o)}">${esc(o)}</span></button><button data-x="${esc(o)}" tabindex="-1" aria-label="Hapus pilihan ${esc(o)}" title="Hapus dari pilihan">×</button></div>`:`<button data-o="${i}" tabindex="-1">Kosongkan</button>`).join('');P.hidden=false}
  else P.hidden=true
@@ -114,7 +117,7 @@ function commit(dr=0,dc=0,strict=true){if(!ed)return true;const {id,c}=ed;let ra
  if(raw?.add){raw=raw.add;tambah(raw)}
  let v=clean(c,raw);if(c.t==='w'&&v&&!SITES.includes(v)&&v!==(get(id)?.[c.k]||''))v=null
  
- if(v===null){warn(c.t==='d'?'Tanggal belum dikenali. Contoh penulisan: 28/12/2026.':c.t==='w'?'Website belum ada di daftar. Pilih "Tambah" di dropdown untuk menambahkannya.':'Pilih salah satu status di daftar.');if(strict)return false;shutEd();return true}
+ if(v===null){warn(c.t==='d'?'Tanggal belum dikenali. Contoh penulisan: 28/12/2026.':c.t==='w'?'Website belum ada di daftar. Pilih "Tambah" di dropdown untuk menambahkannya.':`Pilih salah satu ${c.n.toLowerCase()} di daftar.`);if(strict)return false;shutEd();return true}
  warn();shutEd();apply([{id,k:c.k,v}]);if(dr||dc)go(cur.r+dr,cur.c+dc);if(strict)W.focus({preventScroll:true});return true}
 function tambah(n){if(!SITES.some(s=>s.toLowerCase()===n.toLowerCase()))SITES=[...SITES,n];sumber.pilihan.tambah(n).catch(e=>warn(e?.pesan||'Pilihan website belum tersimpan. Coba lagi.'))}
 sumber.pilihan.terima=l=>{SITES=l;if(live)draw();if(ed?.c.t==='w')menu()}
@@ -140,10 +143,11 @@ addEventListener('mouseup',()=>dragSel=false)
 let touch=false;B.addEventListener('pointerdown',e=>touch=e.pointerType!=='mouse')
 B.addEventListener('click',e=>{const p=at(e);if(!p||p.c<0||e.target.closest('a'))return;const c=C[p.c],h=e.target.closest('.th')
  if(h)return openView(shown[p.r],c.k,+h.dataset.ph)
+ if(e.target.closest('.dt'))return bukaDetail(shown[p.r])
  if(e.target.closest('.add'))return choose(shown[p.r],c.k)
  if('dow'.includes(c.t)&&can&&!e.shiftKey&&!ed)return edit()
  if(touch&&was&&was.n&&was.r===p.r&&was.c===p.c&&c.t!=='p')edit()})
-B.addEventListener('dblclick',e=>{const p=at(e);if(p&&p.c>=0&&!e.target.closest('.th,.add,a')&&!ed)edit()})
+B.addEventListener('dblclick',e=>{const p=at(e);if(p&&p.c>=0&&!e.target.closest('.th,.add,.dt,a')&&!ed)edit()})
 B.addEventListener('load',e=>{const i=e.target,w=i.naturalWidth,h=i.naturalHeight;if(!w)return;const s=i.dataset.r%180,b=i.parentNode;b.style.setProperty('--ar',s?h/w:w/h);b.style.setProperty('--w',s?w/h*100+'%':'100%');if(ed)place()},true)
 B.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.parentNode.textContent='Foto gagal dimuat'},true)
 $('hd').onpointerdown=e=>{const i=e.target.dataset.w;if(i==null)return;e.preventDefault();const c=C[i],x=e.clientX,w=c.w,t=e.target;t.setPointerCapture(e.pointerId);t.onpointermove=m=>{c.w=Math.max(60,Math.min(900,w+m.clientX-x));widths();if(ed)place()};t.onpointerup=t.onpointercancel=()=>{t.onpointermove=null;store.set(LEBAR,JSON.stringify(Object.fromEntries(C.map(c=>[c.k,c.w]))))}}
@@ -156,6 +160,7 @@ W.addEventListener('keydown',e=>{if(e.target!==W||e.isComposing)return;const k=e
  if(k==='Home'||k==='End'){e.preventDefault();return go(m?(k==='Home'?0:shown.length-1):cur.r,k==='Home'?0:C.length-1,s)}
  if(m&&k.toLowerCase()==='z'){e.preventDefault();return back()}
  if(m&&k.toLowerCase()==='a'){e.preventDefault();anc={r:0,c:0};cur={r:Math.max(0,shown.findLastIndex(get)),c:C.length-1};return paint()}
+ if(m&&k==='Enter'&&DT.length&&get(shown[cur.r])){e.preventDefault();return bukaDetail(shown[cur.r])}
  if(m||e.altKey)return
  if(k==='Enter'||k==='F2'){e.preventDefault();return edit()}
  if(k==='Delete'||k==='Backspace'){e.preventDefault();return wipe()}
@@ -207,6 +212,24 @@ S.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerI
 S.onpointerup=S.onpointercancel=e=>{pts.delete(e.pointerId);gap=0}
 addEventListener('resize',()=>$('view').open&&fit())
 
+/* detail tugas */
+let dId=null,dTahu={}
+const dIsi=k=>$('d-'+k),tinggi=e=>{if(e.tagName==='TEXTAREA'){e.style.height='0';e.style.height=e.scrollHeight+2+'px'}}
+$('dform').innerHTML=DT.map(d=>`<label class="${d.t==='t'?'':'pendek'}">${d.n}${d.t==='t'?`<textarea id="d-${d.k}" rows="1" spellcheck="false"></textarea>`:`<input id="d-${d.k}" type="text"${d.t==='d'?' inputmode="numeric" placeholder="hh/bb/tttt"':''}>`}</label>`).join('')
+function bukaDetail(id){if(!get(id))return;dId=id;for(const d of DT){dTahu[d.k]=null;dIsi(d.k).readOnly=!can}$('detail').showModal();segarkan();$('detail').scrollTop=0;$('dclose').focus()}
+// Isian yang belum tersimpan tidak ditimpa data dari server.
+function segarkan(){if(!dId)return;const r=get(dId);if(!r){dId=null;$('detail').close();return}
+ $('dt').textContent=`${r.no}. ${r.tugas||'Tanpa judul'}`;$('dm').textContent=[r.modul,r.prioritas&&'Prioritas '+r.prioritas,r.status,r.pic&&'PIC '+r.pic,r.sumber].filter(Boolean).join(' · ')
+ for(const d of DT){const e=dIsi(d.k),v=srv.get(dId)?.[d.k]||'',s=d.t==='d'?show(v):v;if(dTahu[d.k]===null||e.value===dTahu[d.k]){if(e.value!==s||dTahu[d.k]===null){e.value=s;tinggi(e)}}dTahu[d.k]=s}}
+function simpanDetail(){if(!dId||!get(dId))return;const u=DT.filter(d=>dIsi(d.k).value!==dTahu[d.k]).map(d=>{const v=dIsi(d.k).value;return{id:dId,k:d.k,v:d.t==='d'?parse(v):v.trim()?v:''}}),b=u.filter(x=>x.v!==null)
+ if(b.length)apply(b);if(b.length<u.length)warn('Tanggal pengajuan belum dikenali. Contoh penulisan: 28/12/2026.')}
+$('dform').oninput=e=>tinggi(e.target)
+$('dform').onchange=simpanDetail
+$('dform').onsubmit=e=>e.preventDefault()
+$('dclose').onclick=()=>$('detail').close()
+$('detail').onclose=()=>{simpanDetail();dId=null;W.focus({preventScroll:true})}
+addEventListener('resize',()=>dId&&DT.forEach(d=>tinggi(dIsi(d.k))))
+
 /* alat */
 function ask(t,p,fn){$('askt').textContent=t;$('askp').textContent=p;$('askyes').onclick=async()=>{$('askyes').disabled=true;try{await fn();$('ask').close()}catch(e){$('askp').textContent=bad(e)}finally{$('askyes').disabled=false}};$('ask').showModal()}
 $('askno').onclick=()=>$('ask').close()
@@ -221,7 +244,7 @@ $('tema').onclick=()=>{const t=tema()?'light':'dark';document.documentElement.da
 $('sz').value=store.get('foto')||'110';if(!$('sz').value)$('sz').value='110'
 const size=()=>document.documentElement.style.setProperty('--h',$('sz').value+'px');size()
 $('sz').onchange=()=>{store.set('foto',$('sz').value);size()}
-$('csv').onclick=async()=>{const c=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'},K=C.filter(c=>TX.includes(c.k))
+$('csv').onclick=async()=>{const c=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'},K=[...C.filter(c=>TX.includes(c.k)),...DT]
  const o=[['No.',...K.map(k=>k.n)],...rows.map(r=>[r.no,...K.map(k=>k.t==='d'?show(r[k.k]):r[k.k])])].map(r=>r.map(c).join(';')).join('\r\n')
  try{await dl.save({filename:({keluhan:'keluhan-faskes',simrs:'task-simrs',klikmedis:'task-klikmedis'})[TABEL]+'-'+today()+'.csv',data:'\ufeff'+o})}catch(e){if(e?.code!=='declined')warn('File belum bisa diunduh di sini.')}}
 

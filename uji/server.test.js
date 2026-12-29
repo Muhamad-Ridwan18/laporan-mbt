@@ -80,3 +80,10 @@ test('bisa dipasang sebagai aplikasi', async () => {
   for (const u of ['/sw.js', '/pasang.js', '/luring.html', '/ikon-180.png']) assert.equal((await minta('GET', u)).status, 200, u)
   assert.match((await minta('GET', '/sw.js')).headers.get('content-type'), /javascript/)
 })
+test('Task SIMRS menyimpan detail permintaan client, Task Klikmedis tidak', async () => {
+  const k = await masuk(), isi = { tugas: 'Dari client', modul: 'Pendaftaran', prioritas: 'High', sumber: 'SCR', diajukan: '2026-12-23', hasil: 'baris 1\nbaris 2' }
+  const a = await (await minta('PUT', '/api/simrs/d1', isi, k)).json()
+  for (const [n, v] of Object.entries(isi)) assert.equal(a[n], v, n)
+  for (const x of [{ prioritas: 'Urgent' }, { diajukan: '23/12/2026' }]) assert.equal((await minta('PATCH', '/api/simrs/d1', x, k)).status, 400)
+  assert.equal((await (await minta('PUT', '/api/klikmedis/d1', isi, k)).json()).hasil, undefined)
+})

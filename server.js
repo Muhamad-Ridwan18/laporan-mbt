@@ -7,6 +7,11 @@ import { fileURLToPath } from 'node:url'
 
 const PUBLIK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
 const TUGAS = { teks: ['tugas', 'status', 'selesai', 'pic'], tanggal: ['selesai'], status: ['', 'Belum', 'On Progress', 'Sudah'], foto: [] }
+// Task SIMRS juga menampung permintaan client, lengkap dengan penjelasannya.
+const SIMRS = {
+  ...TUGAS, prioritas: ['', 'High', 'Medium', 'Low'],
+  teks: [...TUGAS.teks, 'modul', 'prioritas', 'sumber', 'diajukan', 'jenis', 'kondisi', 'masalah', 'alasan', 'hasil', 'catatan'], tanggal: ['selesai', 'diajukan']
+}
 // Tiap tabel punya file sendiri di DATA_DIR, jadi datanya tidak bercampur.
 const TABEL = {
   keluhan: {
@@ -14,7 +19,7 @@ const TABEL = {
     tanggal: ['tanggal', 'mulai', 'target', 'selesai'], foto: ['before', 'after'],
     status: ['', 'Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan']
   },
-  simrs: TUGAS,
+  simrs: SIMRS,
   klikmedis: TUGAS
 }
 const JENIS = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
@@ -57,6 +62,7 @@ function periksa(isi, t) {
       if (typeof v !== 'string' || v.length > 10000) throw new Galat(400, `Isi ${k} tidak valid.`)
       if (t.tanggal.includes(k) && v && !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Galat(400, 'Tanggal tidak valid.')
       if (k === 'status' && !t.status.includes(v)) throw new Galat(400, 'Status tidak valid.')
+      if (k === 'prioritas' && !t.prioritas.includes(v)) throw new Galat(400, 'Prioritas tidak valid.')
       hasil[k] = v
     } else if (t.foto.includes(k)) {
       if (!Array.isArray(v) || v.length > 100 || v.some(p => !/^[a-f0-9]{32}$/.test(p?.id))) throw new Galat(400, 'Daftar foto tidak valid.')
