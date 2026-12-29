@@ -2,8 +2,8 @@
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const ST={'Baru':'#dbeafe','Diverifikasi':'#d5dfee','Dalam Pengerjaan':'#fde68a','Menunggu Faskes':'#ffe0b0','Selesai':'#bbf7d0','Dibatalkan':'#fecaca'}
 // kunci, judul, jenis, lebar
-const C=[['tanggal','Tanggal Laporan','d',125],['faskes','Nama Faskes','s',190],['pelapor','Nama Pelapor','s',125],['masalah','Isu / Masalah','t',280],['website','Website','w',165],['before','Foto Before','p',260],['pic','PIC / Petugas','s',120],['status','Status Pengerjaan','o',185],['mulai','Tanggal Mulai','d',115],['target','Target Selesai','d',115],['selesai','Tanggal Selesai','d',115],['after','Foto After','p',260],['catatan','Catatan Pengerjaan','t',280],['diubah','Update Terakhir','u',125]].map(([k,n,t,w])=>({k,n,t,w}))
-const TX=C.filter(c=>c.t!=='p'&&c.t!=='u').map(c=>c.k),WARNA=['#dbeafe','#e9d8fd','#ccf2ea','#fde2cf','#fbd5e5','#e2ebb5'],IMG=['image/png','image/jpeg','image/webp','image/gif'],B=$('bd'),W=$('wrap'),E=$('ed'),P=$('pop')
+const C=[['tanggal','Tanggal Laporan','d',125],['faskes','Nama Faskes','s',190],['pelapor','Nama Pelapor','s',125],['masalah','Isu / Masalah','t',280],['website','Website','w',165],['before','Foto Before','p',260],['pic','PIC / Petugas','s',120],['status','Status Pengerjaan','o',185],['mulai','Tanggal Mulai','d',115],['target','Target Selesai','d',115],['selesai','Tanggal Selesai','d',115],['after','Foto After','p',260],['catatan','Catatan Pengerjaan','t',280],['update','Update Terakhir','t',240]].map(([k,n,t,w])=>({k,n,t,w}))
+const TX=C.filter(c=>c.t!=='p').map(c=>c.k),WARNA=['#dbeafe','#e9d8fd','#ccf2ea','#fde2cf','#fbd5e5','#e2ebb5'],IMG=['image/png','image/jpeg','image/webp','image/gif'],B=$('bd'),W=$('wrap'),E=$('ed'),P=$('pop')
 let SITES=[],db=null,assets=null,dl=null,srv=new Map(),pend={},send={},run={},fresh=false,live=false,can=false,rows=[],shown=[],cache=new Map(),undo=[],cur={r:0,c:0},anc={r:0,c:0},full=false,ed=null,opt=[],hi=-1,cal=null,dragSel=false
 const mint=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
 const blanks=new Map(),noBlank=id=>{for(const [n,b] of blanks)if(b===id)return n},akhir=()=>Math.max(0,...rows.map(r=>+r.no||0)) // nomor baris kosong -> id
@@ -28,7 +28,7 @@ function build(){const ids=new Set([...srv.keys(),...Object.keys(send).filter(i=
  for(let n=1;n<=max+15;n++)if(!pakai.has(n)&&!blanks.has(n)){blanks.set(n,lepas&&n>max?lepas:mint());if(n>max)lepas=null}
  if(lepas)blanks.set(max+1,lepas)}
 function save(id,u){if(!get(id)&&!srv.has(id))u={no:noBlank(id)??akhir()+1,...Object.fromEntries(TX.map(k=>[k,''])),before:[],after:[],...u}
- pend[id]={...pend[id],...u,diubah:Date.now()};pump(id)}
+ pend[id]={...pend[id],...u};pump(id)}
 async function pump(id){if(run[id])return;run[id]=1;note()
  while(pend[id]){const u=send[id]=pend[id];pend[id]=null;try{const d=db.doc('keluhan/'+id);if(srv.has(id))await d.update(u);else{const h=await d.set(u);if(h?.no)u.no=h.no;if(!srv.has(id))srv.set(id,u)}warn()}catch(e){warn(bad(e));pend[id]=null}
   srv.has(id)&&send[id]&&$('warn').hidden&&srv.set(id,{...srv.get(id),...u});send[id]=null}
@@ -50,7 +50,6 @@ function cell(r,c){const v=r?.[c.k]
  if(c.t==='p')return `<td><div class="ph">${(v||[]).map((p,i)=>`<button class="th" tabindex="-1" data-ph="${i}" aria-label="Buka ${c.n} ${i+1}" style="--r:${rot(p)}deg"><img src="${esc(src(p))}" alt="" data-r="${rot(p)}"></button>`).join('')}${can&&assets?'<button class="add" tabindex="-1">+ Foto</button>':''}</div></td>`
  if(c.t==='o'||c.t==='w')return `<td><button tabindex="-1" class="st${v?' f':''}" style="--c:${warna(c,v)}">${esc(v)||'&nbsp;'}</button></td>`
  if(c.t==='d'){const l=c.k==='target'&&v&&v<today()&&!['Selesai','Dibatalkan'].includes(r.status);return `<td class="d${l?' late':''}"${l?' title="Lewat target"':''}>${show(v)}</td>`}
- if(c.t==='u'){if(!v)return'<td></td>';const d=new Date(v);return `<td class="d up">${show(iso(d.getFullYear(),d.getMonth()+1,d.getDate()))}<br>${p2(d.getHours())}.${p2(d.getMinutes())}</td>`}
  return `<td class="t">${link(v)}</td>`}
 function draw(){build();const q=$('q').value.trim().toLowerCase(),f=$('fs').value
  const hit=rows.filter(r=>(!f||(f==='-'?!['Selesai','Dibatalkan'].includes(r.status):r.status===f))&&(!q||[r.no,...TX.map(k=>C.find(c=>c.k===k).t==='d'?show(r[k]):r[k])].join(' ').toLowerCase().includes(q)))
@@ -75,7 +74,7 @@ function see(e){if(!e)return;const l=$('tb').classList.contains('fz')?46:0,t=42,
  if(y-t<W.scrollTop)W.scrollTop=y-t;else if(y+e.offsetHeight>W.scrollTop+W.clientHeight)W.scrollTop=Math.min(y-t,y+e.offsetHeight-W.clientHeight)}
 
 /* isi sel */
-function edit(first,val){const c=C[cur.c],id=shown[cur.r];if(!id||c.t==='u'||ed)return;if(!can)return warn('Anda hanya bisa melihat tabel ini.')
+function edit(first,val){const c=C[cur.c],id=shown[cur.r];if(!id||ed)return;if(!can)return warn('Anda hanya bisa melihat tabel ini.')
  if(c.t==='p'){return first?undefined:choose(id,c.k)}
  go(cur.r,cur.c);const v=get(id)?.[c.k]||'',s=c.t==='d'?show(v):v;ed={id,c,typed:!!first}
  E.value=val??(first?'':s);E.hidden=false;E.inputMode=touch&&!first&&'dow'.includes(c.t)?'none':c.t==='d'?'numeric':'text';E.placeholder='';place();E.focus({preventScroll:true});'dow'.includes(c.t)&&!first?E.select():E.setSelectionRange(E.value.length,E.value.length)

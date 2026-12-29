@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const PUBLIK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
-const TEKS = ['tanggal', 'faskes', 'pelapor', 'masalah', 'website', 'pic', 'status', 'mulai', 'target', 'selesai', 'catatan']
+const TEKS = ['tanggal', 'faskes', 'pelapor', 'masalah', 'website', 'pic', 'status', 'mulai', 'target', 'selesai', 'catatan', 'update']
 const TANGGAL = ['tanggal', 'mulai', 'target', 'selesai']
 const STATUS = ['', 'Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan']
 const JENIS = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
