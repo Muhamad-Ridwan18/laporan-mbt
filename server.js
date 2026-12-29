@@ -6,9 +6,17 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const PUBLIK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
-const TEKS = ['tanggal', 'faskes', 'pelapor', 'masalah', 'website', 'pic', 'status', 'mulai', 'target', 'selesai', 'catatan', 'update']
-const TANGGAL = ['tanggal', 'mulai', 'target', 'selesai']
-const STATUS = ['', 'Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan']
+const TUGAS = { teks: ['tugas', 'status', 'selesai', 'pic'], tanggal: ['selesai'], status: ['', 'Belum', 'On Progress', 'Sudah'], foto: [] }
+// Tiap tabel punya file sendiri di DATA_DIR, jadi datanya tidak bercampur.
+const TABEL = {
+  keluhan: {
+    teks: ['tanggal', 'faskes', 'pelapor', 'masalah', 'website', 'pic', 'status', 'mulai', 'target', 'selesai', 'catatan', 'update'],
+    tanggal: ['tanggal', 'mulai', 'target', 'selesai'], foto: ['before', 'after'],
+    status: ['', 'Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan']
+  },
+  simrs: TUGAS,
+  klikmedis: TUGAS
+}
 const JENIS = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
 const MAKS_FOTO = 32 * 1024 * 1024
 
@@ -33,16 +41,16 @@ function jenisFoto(b) {
   return null
 }
 
-function periksa(isi) {
+function periksa(isi, t) {
   if (!isi || typeof isi !== 'object' || Array.isArray(isi)) throw new Galat(400, 'Data tidak dikenali.')
   const hasil = {}
   for (const [k, v] of Object.entries(isi)) {
-    if (TEKS.includes(k)) {
+    if (t.teks.includes(k)) {
       if (typeof v !== 'string' || v.length > 10000) throw new Galat(400, `Isi ${k} tidak valid.`)
-      if (TANGGAL.includes(k) && v && !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Galat(400, 'Tanggal tidak valid.')
-      if (k === 'status' && !STATUS.includes(v)) throw new Galat(400, 'Status tidak valid.')
+      if (t.tanggal.includes(k) && v && !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Galat(400, 'Tanggal tidak valid.')
+      if (k === 'status' && !t.status.includes(v)) throw new Galat(400, 'Status tidak valid.')
       hasil[k] = v
-    } else if (k === 'before' || k === 'after') {
+    } else if (t.foto.includes(k)) {
       if (!Array.isArray(v) || v.length > 100 || v.some(p => !/^[a-f0-9]{32}$/.test(p?.id))) throw new Galat(400, 'Daftar foto tidak valid.')
       hasil[k] = v.map(p => ({ id: p.id, rot: [90, 180, 270].includes(p.rot) ? p.rot : 0 }))
     }
@@ -55,25 +63,24 @@ export function buatServer({ data, kunci = '', aman = true }) {
   if (kunci && !/^[A-Za-z0-9_-]{20,100}$/.test(kunci)) throw new Error('KUNCI_LINK harus 20 sampai 100 huruf atau angka.')
   const dirFoto = path.join(data, 'foto'), dirCadangan = path.join(data, 'cadangan'), dirBuang = path.join(dirCadangan, 'foto')
   for (const d of [data, dirFoto, dirCadangan, dirBuang]) fs.mkdirSync(d, { recursive: true, mode: 0o700 })
-  const fKeluhan = path.join(data, 'keluhan.json')
-  let keluhan = new Map(Object.entries(baca(fKeluhan, {})))
+  const isiTabel = Object.fromEntries(Object.keys(TABEL).map(n => [n, new Map(Object.entries(baca(path.join(data, n + '.json'), {})))]))
   const fPilihan = path.join(data, 'pilihan.json')
   let website = baca(fPilihan, { website: ['KLIKMEDIS', 'KLIKSIMPUS', 'V3 KLIKMEDIS'] }).website
   const pendengar = new Set(), COOKIE = aman ? '__Host-akses' : 'akses'
 
-  function simpan(baru) {
-    const hari = path.join(dirCadangan, `keluhan-${new Date().toISOString().slice(0, 10)}.json`)
-    if (fs.existsSync(fKeluhan) && !fs.existsSync(hari)) {
-      fs.copyFileSync(fKeluhan, hari)
-      for (const f of fs.readdirSync(dirCadangan).filter(f => /^keluhan-.*\.json$/.test(f)).sort().slice(0, -30)) fs.unlinkSync(path.join(dirCadangan, f))
+  function simpan(nama, baru) {
+    const file = path.join(data, nama + '.json'), hari = path.join(dirCadangan, `${nama}-${new Date().toISOString().slice(0, 10)}.json`)
+    if (fs.existsSync(file) && !fs.existsSync(hari)) {
+      fs.copyFileSync(file, hari)
+      for (const f of fs.readdirSync(dirCadangan).filter(f => f.startsWith(nama + '-') && f.endsWith('.json')).sort().slice(0, -30)) fs.unlinkSync(path.join(dirCadangan, f))
     }
-    tulisAman(fKeluhan, JSON.stringify(Object.fromEntries(baru)))
-    keluhan = baru
+    tulisAman(file, JSON.stringify(Object.fromEntries(baru)))
+    isiTabel[nama] = baru
   }
-  const nomorAkhir = () => Math.max(0, ...[...keluhan.values()].map(k => k.no || 0))
+  const nomorAkhir = m => Math.max(0, ...[...m.values()].map(k => k.no || 0))
   // Seperti menghapus baris di spreadsheet: nomor di bawahnya naik satu.
   const naikkan = (m, n) => new Map([...m].map(([id, k]) => [id, k.no > n ? { ...k, no: k.no - 1 } : k]))
-  const kabari = (jenis, isi) => { for (const p of pendengar) p.res.write(`event: ${jenis}\ndata: ${JSON.stringify(isi)}\n\n`) }
+  const kabari = (nama, jenis, isi) => { for (const p of pendengar) if (p.nama === nama) p.res.write(`event: ${jenis}\ndata: ${JSON.stringify(isi)}\n\n`) }
   const sidik = t => crypto.createHash('sha256').update(t).digest()
   const izin = kunci && sidik('akses ' + kunci).toString('hex')
   const samaKunci = t => crypto.timingSafeEqual(sidik(t), sidik(kunci))
@@ -95,7 +102,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
   const harian = setInterval(bersihkan, 86400e3); harian.unref()
 
   async function layani(req, res) {
-    const url = new URL(req.url, 'http://x').pathname, m = req.method
+    const alamat = new URL(req.url, 'http://x'), url = alamat.pathname, m = req.method
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Robots-Tag', 'noindex')
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     if (aman) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
@@ -103,7 +110,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
 
     if (m === 'GET' && url === '/sehat') return kirim(res, 200, { ok: true })
     if (m === 'GET' && url === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nDisallow: /\n') }
-    if (m === 'GET' && url === '/') return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html')
+    if (m === 'GET' && ['/', '/task-simrs', '/task-klikmedis'].includes(url)) return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html')
     if (kunci && m === 'GET' && url.startsWith('/b/') && samaKunci(url.slice(3))) {
       res.writeHead(303, { Location: '/', 'Cache-Control': 'no-store', 'Set-Cookie': `${COOKIE}=${izin}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${aman ? '; Secure' : ''}` }); return res.end()
     }
@@ -116,35 +123,41 @@ export function buatServer({ data, kunci = '', aman = true }) {
     if (m === 'GET' && url === '/api/link') return kirim(res, 200, { jalur: kunci ? '/b/' + kunci : '/' })
 
     if (m === 'GET' && url === '/api/langganan') {
+      const nama = alamat.searchParams.get('tabel') || 'keluhan'
+      if (!Object.hasOwn(TABEL, nama)) throw new Galat(404, 'Tabel tidak ditemukan.')
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
-      res.write(`retry: 3000\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(keluhan))}\n\n`)
-      const p = { res }; pendengar.add(p); res.on('close', () => pendengar.delete(p)); return
+      res.write(`retry: 3000\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(isiTabel[nama]))}\n\n`)
+      const p = { res, nama }; pendengar.add(p); res.on('close', () => pendengar.delete(p)); return
     }
     if (url === '/api/pilihan' && (m === 'POST' || m === 'DELETE')) {
       const nama = String((await json(req))?.nama ?? '').trim().replace(/\s+/g, ' ')
       if (!nama || nama.length > 60) throw new Galat(400, 'Nama pilihan 1 sampai 60 karakter.')
       const sama = w => w.toLowerCase() === nama.toLowerCase(), baru = m === 'DELETE' ? website.filter(w => !sama(w)) : website.some(sama) ? website : [...website, nama]
       if (baru.length > 100) throw new Galat(400, 'Pilihan maksimal 100.')
-      tulisAman(fPilihan, JSON.stringify({ website: baru })); website = baru; kabari('pilihan', website); return kirim(res, 200, website)
+      tulisAman(fPilihan, JSON.stringify({ website: baru })); website = baru; kabari('keluhan', 'pilihan', website); return kirim(res, 200, website)
     }
-    const id = /^\/api\/keluhan\/([a-z0-9]{1,40})$/.exec(url)?.[1]
+    const [, nama, id, urut] = /^\/api\/(keluhan|simrs|klikmedis)\/(?:nomor\/(\d{1,6})$|([a-z0-9]{1,40})$)/.exec(url)?.map((v, i, a) => [v, a[1], a[3], +a[2] || 0][i]) || []
+    const tabel = TABEL[nama], isian = isiTabel[nama]
     if (id && (m === 'PUT' || m === 'PATCH')) {
-      const mentah = await json(req), isi = periksa(mentah), ada = keluhan.get(id)
+      const mentah = await json(req), isi = periksa(mentah, tabel), kini = isiTabel[nama], ada = kini.get(id)
       if (m === 'PATCH' && !ada) throw new Galat(404, 'Baris ini sudah dihapus.')
-      const akhir = nomorAkhir(), mau = mentah.no, bebas = Number.isInteger(mau) && mau > 0 && mau <= akhir + 50 && ![...keluhan.values()].some(k => k.no === mau)
+      const akhir = nomorAkhir(kini), mau = mentah.no, bebas = Number.isInteger(mau) && mau > 0 && mau <= akhir + 50 && ![...kini.values()].some(k => k.no === mau)
       const no = ada?.no ?? (bebas ? mau : akhir + 1)
-      const jadi = { ...Object.fromEntries(TEKS.map(k => [k, ''])), before: [], after: [], ...ada, ...isi, no, diubah: Date.now() }
-      simpan(new Map(keluhan).set(id, jadi)); kabari('ubah', { id, isi: jadi }); return kirim(res, 200, jadi)
+      const jadi = { ...Object.fromEntries([...tabel.teks.map(k => [k, '']), ...tabel.foto.map(k => [k, []])]), ...ada, ...isi, no, diubah: Date.now() }
+      simpan(nama, new Map(kini).set(id, jadi)); kabari(nama, 'ubah', { id, isi: jadi }); return kirim(res, 200, jadi)
     }
     if (id && m === 'DELETE') {
-      const ada = keluhan.get(id)
-      if (ada) { fs.appendFileSync(path.join(dirCadangan, 'terhapus.jsonl'), JSON.stringify({ id, dihapus: new Date().toISOString(), isi: ada }) + '\n', { mode: 0o600 }); const baru = new Map(keluhan); baru.delete(id); simpan(naikkan(baru, ada.no)); kabari('semua', Object.fromEntries(keluhan)); for (const p of [...ada.before, ...ada.after]) hapusFoto(p.id) }
+      const ada = isian.get(id)
+      if (ada) {
+        fs.appendFileSync(path.join(dirCadangan, 'terhapus.jsonl'), JSON.stringify({ tabel: nama, id, dihapus: new Date().toISOString(), isi: ada }) + '\n', { mode: 0o600 })
+        const baru = new Map(isian); baru.delete(id); simpan(nama, naikkan(baru, ada.no)); kabari(nama, 'semua', Object.fromEntries(isiTabel[nama]))
+        for (const k of tabel.foto) for (const p of ada[k] || []) hapusFoto(p.id)
+      }
       return kirim(res, 200, { ok: true })
     }
-    const kosong = +(/^\/api\/nomor\/(\d{1,6})$/.exec(url)?.[1] || 0)
-    if (kosong && m === 'DELETE') {
-      if ([...keluhan.values()].some(k => k.no === kosong)) throw new Galat(409, 'Baris ini sudah terisi.')
-      if (kosong < nomorAkhir()) { simpan(naikkan(keluhan, kosong)); kabari('semua', Object.fromEntries(keluhan)) }
+    if (urut && m === 'DELETE') {
+      if ([...isian.values()].some(k => k.no === urut)) throw new Galat(409, 'Baris ini sudah terisi.')
+      if (urut < nomorAkhir(isian)) { simpan(nama, naikkan(isian, urut)); kabari(nama, 'semua', Object.fromEntries(isiTabel[nama])) }
       return kirim(res, 200, { ok: true })
     }
     if (m === 'POST' && url === '/api/foto') {
@@ -154,7 +167,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
     }
     const foto = /^\/(?:api\/)?foto\/([a-f0-9]{32})$/.exec(url)?.[1]
     if (foto && m === 'DELETE' && url.startsWith('/api/')) {
-      if ([...keluhan.values()].some(k => [...k.before, ...k.after].some(p => p.id === foto))) throw new Galat(409, 'Foto masih dipakai.')
+      if ([...isiTabel.keluhan.values()].some(k => [...k.before, ...k.after].some(p => p.id === foto))) throw new Galat(409, 'Foto masih dipakai.')
       hapusFoto(foto); return kirim(res, 200, { ok: true })
     }
     if (foto && m === 'GET') {

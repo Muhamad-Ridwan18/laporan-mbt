@@ -43,9 +43,20 @@ test('nomor: mengikuti baris yang diisi, naik saat baris dihapus', async () => {
   const k = await masuk(), nomor = () => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(dir, 'keluhan.json')))).map(([i, d]) => [i, d.no]))
   const awal = Math.max(...Object.values(nomor())), buat = async (id, no) => (await (await minta('PUT', '/api/keluhan/' + id, { no }, k)).json()).no
   assert.deepEqual([await buat('n1', awal + 1), await buat('n3', awal + 3), await buat('n4', awal + 3), await buat('n5', 9999)], [awal + 1, awal + 3, awal + 4, awal + 5])
-  assert.equal((await minta('DELETE', '/api/nomor/' + (awal + 1), null, k)).status, 409)
-  await minta('DELETE', '/api/nomor/' + (awal + 2), null, k); await minta('DELETE', '/api/keluhan/n1', null, k)
+  assert.equal((await minta('DELETE', '/api/keluhan/nomor/' + (awal + 1), null, k)).status, 409)
+  await minta('DELETE', '/api/keluhan/nomor/' + (awal + 2), null, k); await minta('DELETE', '/api/keluhan/n1', null, k)
   const n = nomor(); assert.deepEqual([n.n3, n.n4, n.n5], [awal + 1, awal + 2, awal + 3])
+})
+test('tabel tugas terpisah dari keluhan', async () => {
+  const k = await masuk(), sebelum = fs.readFileSync(path.join(dir, 'keluhan.json'), 'utf8')
+  const a = await (await minta('PUT', '/api/simrs/t1', { tugas: 'Contoh', status: 'Belum', faskes: 'x', before: [] }, k)).json()
+  assert.deepEqual([a.no, a.tugas, a.faskes, a.before], [1, 'Contoh', undefined, undefined])
+  assert.equal((await (await minta('PUT', '/api/klikmedis/t1', { tugas: 'Lain' }, k)).json()).no, 1)
+  assert.equal((await minta('PUT', '/api/simrs/t2', { status: 'Selesai' }, k)).status, 400)
+  assert.equal((await minta('PUT', '/api/lain/t2', {}, k)).status, 404)
+  await minta('DELETE', '/api/klikmedis/t1', null, k)
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'simrs.json')))), ['t1'])
+  assert.equal(fs.readFileSync(path.join(dir, 'keluhan.json'), 'utf8'), sebelum)
 })
 test('pilihan website: tambah tanpa ganda, hapus', async () => {
   const k = await masuk(), ubah = async (cara, nama) => (await minta(cara, '/api/pilihan', { nama }, k)).json()
