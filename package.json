@@ -1,0 +1,9 @@
+{
+  "name": "laporan-mbt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tabel pencatatan laporan keluhan faskes",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js", "test": "node --test" }
+}

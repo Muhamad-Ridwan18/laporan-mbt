@@ -1,0 +1,34 @@
+// Penghubung antara tabel (app.js) dan server.
+const sumber = (() => {
+  async function minta(cara, url, isi, tipe) {
+    const r = await fetch(url, { method: cara, headers: { 'X-Laporan': '1', ...(isi ? { 'Content-Type': tipe || 'application/json' } : {}) }, body: isi && !tipe ? JSON.stringify(isi) : isi })
+    if (r.status === 401) { location.href = '/'; throw {} }
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw { pesan: j.pesan }
+    return j
+  }
+  const s = {
+    status: () => {},
+    db: {
+      doc(p) { const u = '/api/' + p; return { set: d => minta('PUT', u, d), update: d => minta('PATCH', u, d), delete: () => minta('DELETE', u) } },
+      collection: () => ({
+        onSnapshot(terima) {
+          const m = new Map(), kirim = () => terima({ docs: [...m].map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false } })
+          let putus = false
+          const buka = () => {
+            const e = new EventSource('/api/langganan')
+            e.addEventListener('semua', x => { m.clear(); for (const [id, d] of Object.entries(JSON.parse(x.data))) m.set(id, d); if (putus) { putus = false; s.status(true) } kirim() })
+            e.addEventListener('ubah', x => { const { id, isi } = JSON.parse(x.data); isi ? m.set(id, isi) : m.delete(id); kirim() })
+            e.onerror = () => { putus = true; s.status(false); if (e.readyState === 2) { minta('GET', '/api/saya').catch(() => {}); setTimeout(buka, 5000) } }
+          }
+          buka()
+        }
+      })
+    },
+    assets: { upload: f => minta('POST', '/api/foto', f, f.type), delete: id => minta('DELETE', '/api/foto/' + id) },
+    downloads: { async save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000) } },
+    user: { can: async () => true }
+  }
+  document.getElementById('keluar').onclick = async () => { await minta('POST', '/api/keluar').catch(() => {}); location.href = '/' }
+  return s
+})()
