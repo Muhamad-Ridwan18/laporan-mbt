@@ -6,7 +6,7 @@ const C=[['tanggal','Tanggal Laporan','d',125],['faskes','Nama Faskes','s',190],
 const TX=C.filter(c=>c.t!=='p'&&c.t!=='u').map(c=>c.k),WARNA=['#dbeafe','#e9d8fd','#ccf2ea','#fde2cf','#fbd5e5','#e2ebb5'],IMG=['image/png','image/jpeg','image/webp','image/gif'],B=$('bd'),W=$('wrap'),E=$('ed'),P=$('pop')
 let SITES=[],db=null,assets=null,dl=null,srv=new Map(),pend={},send={},run={},fresh=false,live=false,can=false,rows=[],shown=[],cache=new Map(),undo=[],cur={r:0,c:0},anc={r:0,c:0},full=false,ed=null,opt=[],hi=-1,cal=null,dragSel=false
 const mint=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
-let blanks=Array.from({length:15},mint)
+const blanks=new Map(),noBlank=id=>{for(const [n,b] of blanks)if(b===id)return n},akhir=()=>Math.max(0,...rows.map(r=>+r.no||0)) // nomor baris kosong -> id
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}}
 try{const w=JSON.parse(store.get('lebar')||'{}');for(const c of C)if(w[c.k]>=60&&w[c.k]<=900)c.w=w[c.k]}catch{}
 const p2=n=>String(n).padStart(2,'0'),iso=(y,m,d)=>`${y}-${p2(m)}-${p2(d)}`
@@ -23,11 +23,14 @@ const bad=e=>e?.pesan?'Perubahan tidak tersimpan. '+e.pesan:'Perubahan terakhir 
 const get=id=>rows.find(r=>r.id===id)
 function build(){const ids=new Set([...srv.keys(),...Object.keys(send).filter(i=>send[i]),...Object.keys(pend).filter(i=>pend[i])])
  rows=[...ids].map(id=>({...srv.get(id),...send[id],...pend[id],id})).sort((a,b)=>(a.no||0)-(b.no||0)||(a.id<b.id?-1:1))
- blanks=blanks.filter(b=>!ids.has(b));while(blanks.length<15)blanks.push(mint())}
-function save(id,u){if(!get(id)&&!srv.has(id))u={no:Math.max(0,...rows.map(r=>+r.no||0))+1,...Object.fromEntries(TX.map(k=>[k,''])),before:[],after:[],...u}
+ const pakai=new Set(rows.map(r=>r.no)),max=akhir();let lepas=null
+ for(const [n,b] of blanks)if(pakai.has(n)||ids.has(b)||n>max+15){blanks.delete(n);if(ed?.id===b&&!ids.has(b))lepas=b}
+ for(let n=1;n<=max+15;n++)if(!pakai.has(n)&&!blanks.has(n)){blanks.set(n,lepas&&n>max?lepas:mint());if(n>max)lepas=null}
+ if(lepas)blanks.set(max+1,lepas)}
+function save(id,u){if(!get(id)&&!srv.has(id))u={no:noBlank(id)??akhir()+1,...Object.fromEntries(TX.map(k=>[k,''])),before:[],after:[],...u}
  pend[id]={...pend[id],...u,diubah:Date.now()};pump(id)}
 async function pump(id){if(run[id])return;run[id]=1;note()
- while(pend[id]){const u=send[id]=pend[id];pend[id]=null;try{const d=db.doc('keluhan/'+id);if(srv.has(id))await d.update(u);else{await d.set(u);if(!srv.has(id))srv.set(id,u)}warn()}catch(e){warn(bad(e));pend[id]=null}
+ while(pend[id]){const u=send[id]=pend[id];pend[id]=null;try{const d=db.doc('keluhan/'+id);if(srv.has(id))await d.update(u);else{const h=await d.set(u);if(h?.no)u.no=h.no;if(!srv.has(id))srv.set(id,u)}warn()}catch(e){warn(bad(e));pend[id]=null}
   srv.has(id)&&send[id]&&$('warn').hidden&&srv.set(id,{...srv.get(id),...u});send[id]=null}
  run[id]=0;note();draw()}
 function note(){$('save').textContent=Object.values(run).some(Boolean)?'Menyimpan':fresh&&can?'Semua perubahan tersimpan':''}
@@ -51,9 +54,9 @@ function cell(r,c){const v=r?.[c.k]
  return `<td class="t">${link(v)}</td>`}
 function draw(){build();const q=$('q').value.trim().toLowerCase(),f=$('fs').value
  const hit=rows.filter(r=>(!f||(f==='-'?!['Selesai','Dibatalkan'].includes(r.status):r.status===f))&&(!q||[r.no,...TX.map(k=>C.find(c=>c.k===k).t==='d'?show(r[k]):r[k])].join(' ').toLowerCase().includes(q)))
- shown=hit.map(r=>r.id);if(live&&can&&!q&&!f)shown.push(...blanks)
+ shown=live&&can&&!q&&!f?[...hit.map(r=>[r.no,r.id]),...blanks].sort((a,b)=>a[0]-b[0]).map(x=>x[1]):hit.map(r=>r.id)
  const seen=new Set(shown);for(const [id,x] of cache)if(!seen.has(id)){x.tr.remove();cache.delete(id)}
- shown.forEach((id,i)=>{const r=get(id),h=`<th>${r?esc(r.no):''}</th>`+C.map(c=>cell(r,c)).join('');let x=cache.get(id)
+ shown.forEach((id,i)=>{const r=get(id),h=`<th>${esc(r?r.no:noBlank(id))}</th>`+C.map(c=>cell(r,c)).join('');let x=cache.get(id)
   if(!x){x={tr:document.createElement('tr')};x.tr.dataset.id=id;cache.set(id,x)}
   if(x.h!==h){x.h=h;x.tr.innerHTML=h;x.tr.className=r?'real':''}
   if(B.children[i]!==x.tr)B.insertBefore(x.tr,B.children[i]||null)})
@@ -65,7 +68,7 @@ const box=()=>({a:Math.min(cur.r,anc.r),b:Math.max(cur.r,anc.r),c:full?0:Math.mi
 function paint(){B.querySelectorAll('.in,.cur').forEach(e=>e.classList.remove('in','cur'));B.querySelectorAll('.on').forEach(e=>e.classList.remove('on'))
  const b=box(),many=b.a!==b.b||b.c!==b.d;if(many)for(let r=b.a;r<=b.b;r++){if(full)B.children[r]?.classList.add('on');else for(let c=b.c;c<=b.d;c++)td(r,c)?.classList.add('in')}
  td(cur.r,cur.c)?.classList.add('cur')
- $('undo').disabled=!undo.length;$('del').disabled=!can||!shown.slice(b.a,b.b+1).some(get)}
+ $('undo').disabled=!undo.length;$('del').disabled=!can||!shown.slice(b.a,b.b+1).some(i=>get(i)||noBlank(i)<akhir())}
 function go(r,c,ext,still){full=false;cur={r:Math.max(0,Math.min(shown.length-1,r)),c:Math.max(0,Math.min(C.length-1,c))};if(!ext)anc={...cur};paint();if(!still)see(td(cur.r,cur.c))}
 function see(e){if(!e)return;const l=$('tb').classList.contains('fz')?46:0,t=42,x=e.offsetLeft,y=e.offsetTop
  if(x-l<W.scrollLeft)W.scrollLeft=x-l;else if(x+e.offsetWidth>W.scrollLeft+W.clientWidth)W.scrollLeft=Math.min(x-l,x+e.offsetWidth-W.clientWidth)
@@ -136,11 +139,11 @@ $('hd').onpointerdown=e=>{const i=e.target.dataset.w;if(i==null)return;e.prevent
 /* papan ketik */
 W.addEventListener('keydown',e=>{if(e.target!==W||e.isComposing)return;const k=e.key,m=e.ctrlKey||e.metaKey,s=e.shiftKey
  const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],PageDown:[8,0],PageUp:[-8,0]}[k]
- if(mv){e.preventDefault();if(m){const last=Math.max(0,shown.filter(get).length-1);return go(mv[0]?(mv[0]>0?last:0):cur.r,mv[1]?(mv[1]>0?C.length-1:0):cur.c,s)}return go(cur.r+mv[0],cur.c+mv[1],s)}
+ if(mv){e.preventDefault();if(m){const last=Math.max(0,shown.findLastIndex(get));return go(mv[0]?(mv[0]>0?last:0):cur.r,mv[1]?(mv[1]>0?C.length-1:0):cur.c,s)}return go(cur.r+mv[0],cur.c+mv[1],s)}
  if(k==='Tab'){const n=cur.c+(s?-1:1);if(n>=0&&n<C.length){e.preventDefault();go(cur.r,n)}return}
  if(k==='Home'||k==='End'){e.preventDefault();return go(m?(k==='Home'?0:shown.length-1):cur.r,k==='Home'?0:C.length-1,s)}
  if(m&&k.toLowerCase()==='z'){e.preventDefault();return back()}
- if(m&&k.toLowerCase()==='a'){e.preventDefault();anc={r:0,c:0};cur={r:Math.max(0,rows.length-1),c:C.length-1};return paint()}
+ if(m&&k.toLowerCase()==='a'){e.preventDefault();anc={r:0,c:0};cur={r:Math.max(0,shown.findLastIndex(get)),c:C.length-1};return paint()}
  if(m||e.altKey)return
  if(k==='Enter'||k==='F2'){e.preventDefault();return edit()}
  if(k==='Delete'||k==='Backspace'){e.preventDefault();return wipe()}
@@ -195,8 +198,10 @@ addEventListener('resize',()=>$('view').open&&fit())
 /* alat */
 function ask(t,p,fn){$('askt').textContent=t;$('askp').textContent=p;$('askyes').onclick=async()=>{$('askyes').disabled=true;try{await fn();$('ask').close()}catch(e){$('askp').textContent=bad(e)}finally{$('askyes').disabled=false}};$('ask').showModal()}
 $('askno').onclick=()=>$('ask').close()
-$('del').onclick=()=>{const b=box(),x=shown.slice(b.a,b.b+1).map(get).filter(Boolean);if(!x.length)return
- ask(x.length>1?`Hapus ${x.length} baris?`:`Hapus baris No. ${x[0].no}?`,`${x.map(r=>r.masalah||r.faskes||'Tanpa judul').slice(0,3).join('; ')}${x.length>3?'; dan lainnya':''}. Baris dan fotonya dihapus permanen.`,async()=>{for(const r of x){await db.doc('keluhan/'+r.id).delete();srv.delete(r.id);undo=undo.map(o=>o.filter(y=>y.id!==r.id)).filter(o=>o.length);for(const p of[...(r.before||[]),...(r.after||[])])await assets?.delete(p.id).catch(()=>{})}draw()})}
+$('del').onclick=()=>{const b=box(),x=shown.slice(b.a,b.b+1).map(i=>get(i)||{id:i,no:noBlank(i),kosong:1}).filter(r=>!r.kosong||r.no<akhir()).sort((a,b)=>b.no-a.no),isi=x.filter(r=>!r.kosong).reverse();if(!x.length)return
+ const hapus=async()=>{for(const r of x){if(r.kosong){await sumber.hapusNomor(r.no);continue}await db.doc('keluhan/'+r.id).delete();srv.delete(r.id);undo=undo.map(o=>o.filter(y=>y.id!==r.id)).filter(o=>o.length)}draw()}
+ if(!isi.length)return hapus().catch(e=>warn(bad(e)))
+ ask(isi.length>1?`Hapus ${isi.length} baris?`:`Hapus baris No. ${isi[0].no}?`,`${isi.map(r=>r.masalah||r.faskes||'Tanpa judul').slice(0,3).join('; ')}${isi.length>3?'; dan lainnya':''}. Baris dan fotonya dihapus, lalu nomor di bawahnya naik.`,hapus)}
 $('fs').innerHTML='<option value="">Semua status</option><option value="-">Belum selesai</option>'+Object.keys(ST).map(s=>`<option>${s}</option>`).join('')
 $('q').oninput=$('fs').onchange=()=>{cur.r=anc.r=0;draw()}
 const tema=()=>document.documentElement.dataset.theme==='dark',labelTema=()=>$('tema').textContent=tema()?'Mode terang':'Mode gelap';labelTema()
@@ -211,7 +216,7 @@ $('csv').onclick=async()=>{const c=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v
 async function start(d){d=d||{};widths();if(d.q)$('q').value=d.q;if(d.f)$('fs').value=d.f;let back=d.ed
  const timer=setTimeout(()=>live?warn('Data mungkin belum yang terbaru. Masih mencoba menghubungi penyimpanan.'):warn('Data belum bisa dimuat. Periksa koneksi internet Anda.'),10000)
  const use=async n=>sumber[n]||null
- const redo=()=>{draw();if(back&&fresh&&can){const x=back;back=null;if(!get(x.id)&&!blanks.includes(x.id)){blanks.unshift(x.id);draw()}const r=shown.indexOf(x.id),c=C.findIndex(c=>c.k===x.k);if(r>=0&&c>=0){go(r,c);edit(false,x.v);ed.typed=true}}}
+ const redo=()=>{draw();if(back&&fresh&&can){const x=back;back=null;const r=shown.indexOf(x.id),c=C.findIndex(c=>c.k===x.k);if(r>=0&&c>=0){go(r,c);edit(false,x.v);ed.typed=true}}}
  use('assets').then(a=>{assets=a;draw()});use('downloads').then(x=>{dl=x;$('csv').hidden=!x});const who=use('user')
  db=await use('db');if(!db){clearTimeout(timer);$('cnt').textContent='';return warn('Data tidak bisa dibuka. Muat ulang halaman ini.')}
  db.collection('keluhan').onSnapshot(s=>{srv=new Map(s.docs.map(x=>[x.id,x.data()]));if(!s.metadata.fromCache){if(!fresh)warn();fresh=true;clearTimeout(timer)}if(fresh||srv.size)live=true

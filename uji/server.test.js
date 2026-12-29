@@ -39,6 +39,14 @@ test('baris: buat, ubah, tolak isi salah, hapus beserta foto', async () => {
   assert.match(fs.readFileSync(path.join(dir, 'cadangan/terhapus.jsonl'), 'utf8'), /Klinik Contoh/)
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'keluhan.json')))), ['k2'])
 })
+test('nomor: mengikuti baris yang diisi, naik saat baris dihapus', async () => {
+  const k = await masuk(), nomor = () => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(dir, 'keluhan.json')))).map(([i, d]) => [i, d.no]))
+  const awal = Math.max(...Object.values(nomor())), buat = async (id, no) => (await (await minta('PUT', '/api/keluhan/' + id, { no }, k)).json()).no
+  assert.deepEqual([await buat('n1', awal + 1), await buat('n3', awal + 3), await buat('n4', awal + 3), await buat('n5', 9999)], [awal + 1, awal + 3, awal + 4, awal + 5])
+  assert.equal((await minta('DELETE', '/api/nomor/' + (awal + 1), null, k)).status, 409)
+  await minta('DELETE', '/api/nomor/' + (awal + 2), null, k); await minta('DELETE', '/api/keluhan/n1', null, k)
+  const n = nomor(); assert.deepEqual([n.n3, n.n4, n.n5], [awal + 1, awal + 2, awal + 3])
+})
 test('pilihan website: tambah tanpa ganda, hapus', async () => {
   const k = await masuk(), ubah = async (cara, nama) => (await minta(cara, '/api/pilihan', { nama }, k)).json()
   assert.deepEqual((await ubah('POST', ' Situs  Baru ')).at(-1), 'Situs Baru')

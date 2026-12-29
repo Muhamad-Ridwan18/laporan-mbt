@@ -70,6 +70,9 @@ export function buatServer({ data, kunci = '', aman = true }) {
     tulisAman(fKeluhan, JSON.stringify(Object.fromEntries(baru)))
     keluhan = baru
   }
+  const nomorAkhir = () => Math.max(0, ...[...keluhan.values()].map(k => k.no || 0))
+  // Seperti menghapus baris di spreadsheet: nomor di bawahnya naik satu.
+  const naikkan = (m, n) => new Map([...m].map(([id, k]) => [id, k.no > n ? { ...k, no: k.no - 1 } : k]))
   const kabari = (jenis, isi) => { for (const p of pendengar) p.res.write(`event: ${jenis}\ndata: ${JSON.stringify(isi)}\n\n`) }
   const sidik = t => crypto.createHash('sha256').update(t).digest()
   const izin = kunci && sidik('akses ' + kunci).toString('hex')
@@ -126,15 +129,22 @@ export function buatServer({ data, kunci = '', aman = true }) {
     }
     const id = /^\/api\/keluhan\/([a-z0-9]{1,40})$/.exec(url)?.[1]
     if (id && (m === 'PUT' || m === 'PATCH')) {
-      const isi = periksa(await json(req)), ada = keluhan.get(id)
+      const mentah = await json(req), isi = periksa(mentah), ada = keluhan.get(id)
       if (m === 'PATCH' && !ada) throw new Galat(404, 'Baris ini sudah dihapus.')
-      const no = ada?.no ?? Math.max(0, ...[...keluhan.values()].map(k => k.no || 0)) + 1
+      const akhir = nomorAkhir(), mau = mentah.no, bebas = Number.isInteger(mau) && mau > 0 && mau <= akhir + 50 && ![...keluhan.values()].some(k => k.no === mau)
+      const no = ada?.no ?? (bebas ? mau : akhir + 1)
       const jadi = { ...Object.fromEntries(TEKS.map(k => [k, ''])), before: [], after: [], ...ada, ...isi, no, diubah: Date.now() }
       simpan(new Map(keluhan).set(id, jadi)); kabari('ubah', { id, isi: jadi }); return kirim(res, 200, jadi)
     }
     if (id && m === 'DELETE') {
       const ada = keluhan.get(id)
-      if (ada) { fs.appendFileSync(path.join(dirCadangan, 'terhapus.jsonl'), JSON.stringify({ id, dihapus: new Date().toISOString(), isi: ada }) + '\n', { mode: 0o600 }); const baru = new Map(keluhan); baru.delete(id); simpan(baru); kabari('ubah', { id, isi: null }); for (const p of [...ada.before, ...ada.after]) hapusFoto(p.id) }
+      if (ada) { fs.appendFileSync(path.join(dirCadangan, 'terhapus.jsonl'), JSON.stringify({ id, dihapus: new Date().toISOString(), isi: ada }) + '\n', { mode: 0o600 }); const baru = new Map(keluhan); baru.delete(id); simpan(naikkan(baru, ada.no)); kabari('semua', Object.fromEntries(keluhan)); for (const p of [...ada.before, ...ada.after]) hapusFoto(p.id) }
+      return kirim(res, 200, { ok: true })
+    }
+    const kosong = +(/^\/api\/nomor\/(\d{1,6})$/.exec(url)?.[1] || 0)
+    if (kosong && m === 'DELETE') {
+      if ([...keluhan.values()].some(k => k.no === kosong)) throw new Galat(409, 'Baris ini sudah terisi.')
+      if (kosong < nomorAkhir()) { simpan(naikkan(keluhan, kosong)); kabari('semua', Object.fromEntries(keluhan)) }
       return kirim(res, 200, { ok: true })
     }
     if (m === 'POST' && url === '/api/foto') {

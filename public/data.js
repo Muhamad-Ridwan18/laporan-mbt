@@ -28,6 +28,7 @@ const sumber = (() => {
         }
       })
     },
+    hapusNomor: n => minta('DELETE', '/api/nomor/' + n),
     assets: { upload: f => minta('POST', '/api/foto', f, f.type), delete: id => minta('DELETE', '/api/foto/' + id) },
     downloads: { async save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000) } },
     user: { can: async () => true }
