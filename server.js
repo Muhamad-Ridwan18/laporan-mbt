@@ -18,6 +18,14 @@ const TABEL = {
   klikmedis: TUGAS
 }
 const JENIS = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
+// Berkas untuk memasang situs sebagai aplikasi. Tidak memuat data, jadi boleh dibuka tanpa kunci.
+const APLIKASI = {
+  '/sw.js': 'text/javascript; charset=utf-8', '/pasang.js': 'text/javascript; charset=utf-8', '/luring.html': 'text/html; charset=utf-8',
+  '/aplikasi.webmanifest': 'application/manifest+json; charset=utf-8',
+  '/ikon-180.png': 'image/png', '/ikon-192.png': 'image/png', '/ikon-512.png': 'image/png', '/ikon-penuh-512.png': 'image/png'
+}
+// Berubah setiap kali tampilan berubah, supaya aplikasi yang dibiarkan terbuka tahu harus memuat ulang.
+const VERSI = crypto.createHash('sha256').update(Buffer.concat(fs.readdirSync(PUBLIK).sort().map(n => fs.readFileSync(path.join(PUBLIK, n))))).digest('hex').slice(0, 12)
 const MAKS_FOTO = 32 * 1024 * 1024
 
 class Galat extends Error { constructor(kode, pesan) { super(pesan); this.kode = kode } }
@@ -93,7 +101,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
   })
   const json = async req => { try { return JSON.parse(await badan(req, 512 * 1024)) } catch (e) { throw e instanceof Galat ? e : new Galat(400, 'Data tidak dikenali.') } }
   const kirim = (res, kode, isi, kepala = {}) => { res.writeHead(kode, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...kepala }); res.end(JSON.stringify(isi)) }
-  const file = (res, nama, tipe) => { res.writeHead(200, { 'Content-Type': tipe + '; charset=utf-8', 'Cache-Control': 'no-cache' }); fs.createReadStream(path.join(PUBLIK, nama)).pipe(res) }
+  const file = (res, nama, tipe) => { res.writeHead(200, { 'Content-Type': tipe, 'Cache-Control': 'no-cache' }); fs.createReadStream(path.join(PUBLIK, nama)).pipe(res) }
   const letakFoto = id => Object.keys(JENIS).map(e => [path.join(dirFoto, `${id}.${e}`), JENIS[e]]).find(([f]) => fs.existsSync(f))
   const hapusFoto = id => { const f = letakFoto(id); if (f) { const ke = path.join(dirBuang, path.basename(f[0])); fs.renameSync(f[0], ke); fs.utimesSync(ke, new Date(), new Date()) } }
   // Foto yang dihapus disimpan dulu 30 hari di cadangan/foto.
@@ -104,18 +112,19 @@ export function buatServer({ data, kunci = '', aman = true }) {
   async function layani(req, res) {
     const alamat = new URL(req.url, 'http://x'), url = alamat.pathname, m = req.method
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Robots-Tag', 'noindex')
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     if (aman) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     const masuk = boleh(req)
 
     if (m === 'GET' && url === '/sehat') return kirim(res, 200, { ok: true })
     if (m === 'GET' && url === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nDisallow: /\n') }
-    if (m === 'GET' && ['/', '/task-simrs', '/task-klikmedis'].includes(url)) return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html')
+    if (m === 'GET' && ['/', '/task-simrs', '/task-klikmedis'].includes(url)) return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html; charset=utf-8')
     if (kunci && m === 'GET' && url.startsWith('/b/') && samaKunci(url.slice(3))) {
       res.writeHead(303, { Location: '/', 'Cache-Control': 'no-store', 'Set-Cookie': `${COOKIE}=${izin}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${aman ? '; Secure' : ''}` }); return res.end()
     }
-    if (m === 'GET' && /^\/(app|data)\.js$/.test(url)) return file(res, url.slice(1), 'text/javascript')
-    if (m === 'GET' && url === '/halaman.css') return file(res, 'halaman.css', 'text/css')
+    if (m === 'GET' && /^\/(app|data)\.js$/.test(url)) return file(res, url.slice(1), 'text/javascript; charset=utf-8')
+    if (m === 'GET' && url === '/halaman.css') return file(res, 'halaman.css', 'text/css; charset=utf-8')
+    if (m === 'GET' && Object.hasOwn(APLIKASI, url)) return file(res, url.slice(1), APLIKASI[url])
     // Header khusus ini tidak bisa dikirim situs lain tanpa izin CORS.
     if (m !== 'GET' && req.headers['x-laporan'] !== '1') throw new Galat(403, 'Permintaan ditolak.')
 
@@ -126,7 +135,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
       const nama = alamat.searchParams.get('tabel') || 'keluhan'
       if (!Object.hasOwn(TABEL, nama)) throw new Galat(404, 'Tabel tidak ditemukan.')
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
-      res.write(`retry: 3000\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(isiTabel[nama]))}\n\n`)
+      res.write(`retry: 3000\nevent: versi\ndata: "${VERSI}"\n\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(isiTabel[nama]))}\n\n`)
       const p = { res, nama }; pendengar.add(p); res.on('close', () => pendengar.delete(p)); return
     }
     if (url === '/api/pilihan' && (m === 'POST' || m === 'DELETE')) {

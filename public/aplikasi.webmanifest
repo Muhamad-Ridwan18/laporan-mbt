@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Laporan keluhan faskes",
+  "short_name": "Laporan",
+  "description": "Pencatatan keluhan faskes, Task SIMRS, dan Task Klikmedis",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0d1b2a",
+  "icons": [
+    { "src": "/ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/ikon-penuh-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Keluhan faskes", "url": "/" },
+    { "name": "Task SIMRS", "url": "/task-simrs" },
+    { "name": "Task Klikmedis", "url": "/task-klikmedis" }
+  ]
+}

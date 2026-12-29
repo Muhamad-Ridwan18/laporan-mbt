@@ -234,6 +234,9 @@ async function start(d){d=d||{};widths();if(d.q)$('q').value=d.q;if(d.f)$('fs').
  db.collection('keluhan').onSnapshot(s=>{srv=new Map(s.docs.map(x=>[x.id,x.data()]));if(!s.metadata.fromCache){if(!fresh)warn();fresh=true;clearTimeout(timer)}if(fresh||srv.size)live=true
   const k=shown[cur.r],a=shown[anc.r];redo();if(!ed&&k)follow(k,a);note()},()=>{clearTimeout(timer);warn('Sambungan ke data terputus. Buka ulang halaman ini.')})
  const u=await who,w=u?await u.can('data.write').catch(()=>null):null;can=w!==false;redo();note();if(!ed)W.focus({preventScroll:true})}
+// Tampilan baru di server: muat ulang begitu tidak ada yang sedang diisi, disimpan, atau dibuka.
+let versi='',tunggu
+sumber.versi=v=>{if(!versi)versi=v;if(v===versi||tunggu)return;tunggu=setInterval(()=>{if(!ed&&!$('save').textContent.startsWith('Meng')&&!Object.values(run).some(Boolean)&&!document.querySelector('dialog[open]')&&$('warn').hidden)location.reload()},2000)}
 sumber.status=ok=>warn(ok?'':'Sambungan ke server terputus. Sedang menyambung lagi.')
 start()
 }

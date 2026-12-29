@@ -3,6 +3,9 @@
 <title>Laporan keluhan faskes</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/aplikasi.webmanifest">
+<link rel="icon" type="image/png" href="/ikon-192.png"><link rel="apple-touch-icon" href="/ikon-180.png">
+<meta name="theme-color" content="#0d1b2a"><meta name="apple-mobile-web-app-title" content="Laporan">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#12181f);--ink:light-dark(#14202c,#e8eef4);--soft:light-dark(#566473,#9fb0c0);--line:light-dark(#d4d9df,#33404d);--alt:light-dark(#f7f9fc,#171f28);--bar:light-dark(#e8eef6,#1c2733);--sel:light-dark(#1a66d0,#6fa8ff);--range:light-dark(#dce9fb,#23364f);--bad:light-dark(#b3261e,#ff9d94);--h:110px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -53,8 +56,8 @@ td:hover>.ph .add,td.cur .add,tr.real .ph:not(:has(.th)) .add{visibility:visible
 .cal button:hover{background:var(--range)}.cal .now{font-weight:700;color:var(--sel)}.cal .pick{background:var(--sel);color:var(--bg)}
 #foot{padding:6px 16px;background:var(--bar);font-size:14px;color:var(--soft);display:flex;gap:4px 16px;flex-wrap:wrap}
 dialog{border:0;color:var(--ink);background:var(--bg)}
-#ask{max-width:min(420px,calc(100vw - 32px));border-radius:10px;padding:20px}#ask::backdrop{background:#0009}
-#ask h2{margin:0;font-size:19px}#ask div{display:flex;gap:8px;justify-content:flex-end}#askyes{color:var(--bad)}
+#ask,#cara{max-width:min(420px,calc(100vw - 32px));border-radius:10px;padding:20px}#ask::backdrop,#cara::backdrop{background:#0009}
+#ask h2,#cara h2{margin:0;font-size:19px}#ask div,#cara div{display:flex;gap:8px;justify-content:flex-end}#askyes{color:var(--bad)}
 #view{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;background:#0b1016;color:#fff;overflow:hidden}
 #view[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px}.acts span{flex:1 1 150px}
@@ -67,11 +70,12 @@ dialog{border:0;color:var(--ink);background:var(--bg)}
 <div class="bar"><h1 id="judul">Laporan keluhan faskes</h1>
 <input id="q" type="search" placeholder="Cari" aria-label="Cari di tabel"><select id="fs" aria-label="Filter status"></select>
 <select id="sz" aria-label="Ukuran foto"><option value="60">Foto kecil</option><option value="110">Foto sedang</option><option value="200">Foto besar</option></select>
-<button id="undo" disabled>Urungkan</button><button id="del" disabled>Hapus baris</button><button id="csv" hidden>Unduh CSV</button><button id="tema">Mode gelap</button><button id="link" hidden>Salin link</button></div>
+<button id="undo" disabled>Urungkan</button><button id="del" disabled>Hapus baris</button><button id="csv" hidden>Unduh CSV</button><button id="pasang" hidden>Pasang aplikasi</button><button id="tema">Mode gelap</button><button id="link" hidden>Salin link</button></div>
 <p id="warn" role="status" hidden></p>
 <div id="wrap" tabindex="0" role="grid" aria-labelledby="judul"><table id="tb"><colgroup id="cg"></colgroup><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody></table><textarea id="ed" hidden aria-label="Isi sel" spellcheck="false"></textarea><div id="pop" hidden></div></div>
 <div id="foot"><span id="cnt">Memuat data</span><span id="save" role="status"></span><span class="tip" id="tip"></span></div>
 <input type="file" id="pick" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
 <dialog id="view" aria-label="Foto"><div class="acts"><span id="vcap"></span><button id="vprev" aria-label="Foto sebelumnya">‹</button><button id="vnext" aria-label="Foto berikutnya">›</button><button id="vout" aria-label="Perkecil">−</button><button id="vin" aria-label="Perbesar">+</button><button id="vrot">Putar</button><button id="vdel">Hapus foto</button><button id="vclose">Tutup</button></div><div id="stage"><img id="vimg" alt=""></div></dialog>
 <dialog id="ask"><h2 id="askt"></h2><p id="askp"></p><div><button id="askno">Batal</button><button id="askyes">Hapus</button></div></dialog>
-<script src="data.js"></script><script src="app.js"></script></body></html>
+<dialog id="cara" aria-labelledby="carat"><h2 id="carat">Pasang aplikasi</h2><p id="carap"></p><div><button id="caraok">Mengerti</button></div></dialog>
+<script src="data.js"></script><script src="app.js"></script><script src="pasang.js"></script></body></html>

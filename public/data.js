@@ -10,7 +10,7 @@ const sumber = (() => {
     return j
   }
   const s = {
-    status: () => {},
+    status: () => {}, versi: () => {},
     pilihan: { terima: () => {}, tambah: nama => minta('POST', '/api/pilihan', { nama }), hapus: nama => minta('DELETE', '/api/pilihan', { nama }) },
     db: {
       doc(p) { const u = `/api/${TABEL}/${p.split('/')[1]}`; return { set: d => minta('PUT', u, d), update: d => minta('PATCH', u, d), delete: () => minta('DELETE', u) } },
@@ -21,6 +21,7 @@ const sumber = (() => {
           const buka = () => {
             const e = new EventSource('/api/langganan?tabel=' + TABEL)
             e.addEventListener('semua', x => { m.clear(); for (const [id, d] of Object.entries(JSON.parse(x.data))) m.set(id, d); if (putus) { putus = false; s.status(true) } kirim() })
+            e.addEventListener('versi', x => s.versi(JSON.parse(x.data)))
             e.addEventListener('pilihan', x => s.pilihan.terima(JSON.parse(x.data)))
             e.addEventListener('ubah', x => { const { id, isi } = JSON.parse(x.data); isi ? m.set(id, isi) : m.delete(id); kirim() })
             e.onerror = () => { putus = true; s.status(false); if (e.readyState === 2) { minta('GET', '/api/link').catch(() => {}); setTimeout(buka, 5000) } }

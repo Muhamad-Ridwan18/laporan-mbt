@@ -70,3 +70,13 @@ test('mode terbuka bisa dibuka tanpa link', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'laporan-')), t = buatServer({ data: d, aman: false }); await new Promise(r => t.listen(0, '127.0.0.1', r))
   try { assert.equal((await fetch(`http://127.0.0.1:${t.address().port}/api/link`)).status, 200) } finally { t.closeAllConnections(); t.close(); fs.rmSync(d, { recursive: true }) }
 })
+test('bisa dipasang sebagai aplikasi', async () => {
+  const m = await minta('GET', '/aplikasi.webmanifest'), isi = await m.json()
+  assert.match(m.headers.get('content-type'), /^application\/manifest\+json/)
+  for (const i of isi.icons) {
+    const b = Buffer.from(await (await minta('GET', i.src)).arrayBuffer())
+    assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, i.sizes, i.src)
+  }
+  for (const u of ['/sw.js', '/pasang.js', '/luring.html', '/ikon-180.png']) assert.equal((await minta('GET', u)).status, 200, u)
+  assert.match((await minta('GET', '/sw.js')).headers.get('content-type'), /javascript/)
+})
