@@ -33,6 +33,7 @@ const sumber = (() => {
     user: { can: async () => true }
   }
   const b = document.getElementById('link')
+  minta('GET', '/api/link').then(l => { b.hidden = l.jalur === '/' }).catch(() => {})
   b.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + (await minta('GET', '/api/link')).jalur); b.textContent = 'Link tersalin' } catch { b.textContent = 'Gagal menyalin' } setTimeout(() => { b.textContent = 'Salin link' }, 2000) }
   return s
 })()
