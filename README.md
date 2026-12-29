@@ -5,8 +5,7 @@ Tabel pencatatan keluhan faskes yang diisi seperti spreadsheet, dengan foto befo
 ## Menjalankan di komputer sendiri
 
 ```sh
-echo 'kata-sandi-anda' | node akun.js nama-anda --admin
-TANPA_HTTPS=1 npm start
+TERBUKA=1 TANPA_HTTPS=1 npm start
 ```
 
 Buka http://127.0.0.1:3000. Jalankan `npm test` untuk pengujian.
@@ -17,13 +16,15 @@ Buka http://127.0.0.1:3000. Jalankan `npm test` untuk pengujian.
 | --- | --- | --- |
 | `PORT` | `3000` | Port server |
 | `HOST` | `127.0.0.1` | Alamat server, biarkan lokal kalau memakai proxy |
-| `DATA_DIR` | `./data` | Tempat data, foto, akun, dan sesi |
+| `DATA_DIR` | `./data` | Tempat data dan foto |
+| `KUNCI_LINK` | kosong | Teks acak minimal 20 karakter. Aplikasi hanya terbuka lewat `/b/<kunci>`, lalu diingat di perangkat itu selama setahun |
+| `TERBUKA` | kosong | Isi `1` kalau siapa saja boleh membuka dan mengubah data tanpa kunci |
 | `TANPA_HTTPS` | kosong | Isi `1` hanya untuk mencoba di komputer sendiri |
 
 Di server, letakkan aplikasi di belakang proxy HTTPS (misalnya nginx) yang mengirim `X-Real-IP`, menerima unggahan sampai 32 MB, dan mematikan buffering untuk `/api/langganan`.
 
 ## Data
 
-Semua data ada di `DATA_DIR` dan tidak pernah masuk repo ini. Foto bisa memuat data pasien. Salinan `keluhan.json` dibuat setiap hari di `DATA_DIR/cadangan` dan disimpan 30 hari. Foto tidak ikut dicadangkan, jadi cadangkan seluruh `DATA_DIR` secara berkala.
+Semua data ada di `DATA_DIR` dan tidak pernah masuk repo ini. Foto bisa memuat data pasien. Salinan `keluhan.json` dibuat setiap hari di `DATA_DIR/cadangan` dan disimpan 30 hari. Baris yang dihapus dicatat di `cadangan/terhapus.jsonl`, dan foto yang dihapus disimpan 30 hari di `cadangan/foto`. Semua itu ada di server yang sama, jadi cadangkan juga seluruh `DATA_DIR` secara berkala.
 
-Akun baru ditambahkan admin lewat halaman Akun.
+Tidak ada login. Mengganti `KUNCI_LINK` mematikan link lama di semua perangkat.

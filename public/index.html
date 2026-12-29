@@ -16,7 +16,6 @@ h1{font-size:19px;margin:0 auto 0 0;line-height:1.2}
 .bar input{width:min(230px,100%);font-size:16px}
 button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--sel);outline-offset:1px}
-.lk{min-height:40px;display:inline-flex;align-items:center;padding:0 8px}
 #warn{margin:0;padding:8px 16px;background:light-dark(#fff1d6,#40310f)}
 #wrap{flex:1;min-height:0;overflow:auto;position:relative;outline:0;overscroll-behavior:contain}
 table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content}
@@ -66,7 +65,7 @@ dialog{border:0;color:var(--ink);background:var(--bg)}
 <div class="bar"><h1>Laporan keluhan faskes</h1>
 <input id="q" type="search" placeholder="Cari" aria-label="Cari di tabel"><select id="fs" aria-label="Filter status"></select>
 <select id="sz" aria-label="Ukuran foto"><option value="60">Foto kecil</option><option value="110">Foto sedang</option><option value="200">Foto besar</option></select>
-<button id="undo" disabled>Urungkan</button><button id="del" disabled>Hapus baris</button><button id="csv" hidden>Unduh CSV</button><a class="lk" href="/akun">Akun</a><button id="keluar">Keluar</button></div>
+<button id="undo" disabled>Urungkan</button><button id="del" disabled>Hapus baris</button><button id="csv" hidden>Unduh CSV</button><button id="link">Salin link</button></div>
 <p id="warn" role="status" hidden></p>
 <div id="wrap" tabindex="0" role="grid" aria-label="Tabel keluhan"><table id="tb"><colgroup id="cg"></colgroup><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody></table><textarea id="ed" hidden aria-label="Isi sel" spellcheck="false"></textarea><div id="pop" hidden></div></div>
 <div id="foot"><span id="cnt">Memuat data</span><span id="save" role="status"></span><span class="tip">Klik sel lalu ketik. Enter turun, Tab ke kanan. Klik sel foto lalu Ctrl+V untuk menempel gambar.</span></div>

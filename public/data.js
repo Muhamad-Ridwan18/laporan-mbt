@@ -19,7 +19,7 @@ const sumber = (() => {
             const e = new EventSource('/api/langganan')
             e.addEventListener('semua', x => { m.clear(); for (const [id, d] of Object.entries(JSON.parse(x.data))) m.set(id, d); if (putus) { putus = false; s.status(true) } kirim() })
             e.addEventListener('ubah', x => { const { id, isi } = JSON.parse(x.data); isi ? m.set(id, isi) : m.delete(id); kirim() })
-            e.onerror = () => { putus = true; s.status(false); if (e.readyState === 2) { minta('GET', '/api/saya').catch(() => {}); setTimeout(buka, 5000) } }
+            e.onerror = () => { putus = true; s.status(false); if (e.readyState === 2) { minta('GET', '/api/link').catch(() => {}); setTimeout(buka, 5000) } }
           }
           buka()
         }
@@ -29,6 +29,7 @@ const sumber = (() => {
     downloads: { async save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000) } },
     user: { can: async () => true }
   }
-  document.getElementById('keluar').onclick = async () => { await minta('POST', '/api/keluar').catch(() => {}); location.href = '/' }
+  const b = document.getElementById('link')
+  b.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + (await minta('GET', '/api/link')).jalur); b.textContent = 'Link tersalin' } catch { b.textContent = 'Gagal menyalin' } setTimeout(() => { b.textContent = 'Salin link' }, 2000) }
   return s
 })()

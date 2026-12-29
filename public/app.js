@@ -154,9 +154,9 @@ W.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])],c=C[cu
 
 /* foto */
 let tgt=null
-function choose(id,k){if(!can||!assets)return warn('Unggah foto tidak tersedia untuk akun ini.');tgt=[id,k];$('pick').value='';$('pick').click()}
+function choose(id,k){if(!can||!assets)return warn('Unggah foto tidak tersedia saat ini.');tgt=[id,k];$('pick').value='';$('pick').click()}
 $('pick').onchange=()=>tgt&&upload(...tgt,[...$('pick').files])
-async function upload(id,k,fs){if(!can||!assets)return warn('Unggah foto tidak tersedia untuk akun ini.');if(!fresh)return warn('Data terbaru belum termuat. Tunggu sebentar, lalu coba lagi.')
+async function upload(id,k,fs){if(!can||!assets)return warn('Unggah foto tidak tersedia saat ini.');if(!fresh)return warn('Data terbaru belum termuat. Tunggu sebentar, lalu coba lagi.')
  const ok=fs.filter(f=>IMG.includes(f.type)&&f.size<=32*1048576);warn(ok.length<fs.length?'Gunakan gambar PNG, JPG, WEBP, atau GIF, maksimal 32 MB.':'');let n=0
  for(const f of ok){$('save').textContent=`Mengunggah foto ${++n} dari ${ok.length}`
   try{const a=await assets.upload(f),keep=shown[cur.r];save(id,{[k]:[...(get(id)?.[k]||[]),{id:a.id,rot:0}]});draw();follow(keep,keep)}catch(e){warn(e?.pesan||'Foto belum terunggah. Periksa koneksi, lalu coba lagi.');break}}note()}
