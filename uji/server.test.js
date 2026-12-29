@@ -39,6 +39,14 @@ test('baris: buat, ubah, tolak isi salah, hapus beserta foto', async () => {
   assert.match(fs.readFileSync(path.join(dir, 'cadangan/terhapus.jsonl'), 'utf8'), /Klinik Contoh/)
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'keluhan.json')))), ['k2'])
 })
+test('pilihan website: tambah tanpa ganda, hapus', async () => {
+  const k = await masuk(), ubah = async (cara, nama) => (await minta(cara, '/api/pilihan', { nama }, k)).json()
+  assert.deepEqual((await ubah('POST', ' Situs  Baru ')).at(-1), 'Situs Baru')
+  assert.equal((await ubah('POST', 'situs baru')).filter(w => /situs baru/i.test(w)).length, 1)
+  assert.equal((await ubah('DELETE', 'Situs Baru')).includes('Situs Baru'), false)
+  assert.equal((await minta('POST', '/api/pilihan', { nama: ' ' }, k)).status, 400)
+  assert.equal((await minta('POST', '/api/pilihan', { nama: 'x' })).status, 401)
+})
 test('mode terbuka bisa dibuka tanpa link', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'laporan-')), t = buatServer({ data: d, aman: false }); await new Promise(r => t.listen(0, '127.0.0.1', r))
   try { assert.equal((await fetch(`http://127.0.0.1:${t.address().port}/api/link`)).status, 200) } finally { t.closeAllConnections(); t.close(); fs.rmSync(d, { recursive: true }) }

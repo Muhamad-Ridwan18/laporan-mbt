@@ -1,3 +1,4 @@
+try { if (localStorage.getItem('tema') === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}
 // Penghubung antara tabel (app.js) dan server.
 const sumber = (() => {
   async function minta(cara, url, isi, tipe) {
@@ -9,6 +10,7 @@ const sumber = (() => {
   }
   const s = {
     status: () => {},
+    pilihan: { terima: () => {}, tambah: nama => minta('POST', '/api/pilihan', { nama }), hapus: nama => minta('DELETE', '/api/pilihan', { nama }) },
     db: {
       doc(p) { const u = '/api/' + p; return { set: d => minta('PUT', u, d), update: d => minta('PATCH', u, d), delete: () => minta('DELETE', u) } },
       collection: () => ({
@@ -18,6 +20,7 @@ const sumber = (() => {
           const buka = () => {
             const e = new EventSource('/api/langganan')
             e.addEventListener('semua', x => { m.clear(); for (const [id, d] of Object.entries(JSON.parse(x.data))) m.set(id, d); if (putus) { putus = false; s.status(true) } kirim() })
+            e.addEventListener('pilihan', x => s.pilihan.terima(JSON.parse(x.data)))
             e.addEventListener('ubah', x => { const { id, isi } = JSON.parse(x.data); isi ? m.set(id, isi) : m.delete(id); kirim() })
             e.onerror = () => { putus = true; s.status(false); if (e.readyState === 2) { minta('GET', '/api/link').catch(() => {}); setTimeout(buka, 5000) } }
           }

@@ -57,6 +57,8 @@ export function buatServer({ data, kunci = '', aman = true }) {
   for (const d of [data, dirFoto, dirCadangan, dirBuang]) fs.mkdirSync(d, { recursive: true, mode: 0o700 })
   const fKeluhan = path.join(data, 'keluhan.json')
   let keluhan = new Map(Object.entries(baca(fKeluhan, {})))
+  const fPilihan = path.join(data, 'pilihan.json')
+  let website = baca(fPilihan, { website: ['KLIKMEDIS', 'KLIKSIMPUS', 'V3 KLIKMEDIS'] }).website
   const pendengar = new Set(), COOKIE = aman ? '__Host-akses' : 'akses'
 
   function simpan(baru) {
@@ -112,8 +114,15 @@ export function buatServer({ data, kunci = '', aman = true }) {
 
     if (m === 'GET' && url === '/api/langganan') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
-      res.write(`retry: 3000\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(keluhan))}\n\n`)
+      res.write(`retry: 3000\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(keluhan))}\n\n`)
       const p = { res }; pendengar.add(p); res.on('close', () => pendengar.delete(p)); return
+    }
+    if (url === '/api/pilihan' && (m === 'POST' || m === 'DELETE')) {
+      const nama = String((await json(req))?.nama ?? '').trim().replace(/\s+/g, ' ')
+      if (!nama || nama.length > 60) throw new Galat(400, 'Nama pilihan 1 sampai 60 karakter.')
+      const sama = w => w.toLowerCase() === nama.toLowerCase(), baru = m === 'DELETE' ? website.filter(w => !sama(w)) : website.some(sama) ? website : [...website, nama]
+      if (baru.length > 100) throw new Galat(400, 'Pilihan maksimal 100.')
+      tulisAman(fPilihan, JSON.stringify({ website: baru })); website = baru; kabari('pilihan', website); return kirim(res, 200, website)
     }
     const id = /^\/api\/keluhan\/([a-z0-9]{1,40})$/.exec(url)?.[1]
     if (id && (m === 'PUT' || m === 'PATCH')) {
