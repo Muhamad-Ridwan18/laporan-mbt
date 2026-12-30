@@ -23,6 +23,7 @@ const TABEL = {
   simrs: SIMRS,
   klikmedis: TUGAS,
   // Checklist UAT VClaim: skenario uji dan daftar persiapannya.
+  // Kolom lama (tanda di PDF lama) tidak lagi ditampilkan, tetapi isinya tetap disimpan.
   uat: { teks: ['kode', 'skenario', 'siapkan', 'cek', 'lama', 'harapan', 'analisis', 'modul', 'hal', 'catatan'], tanggal: [], pilihan: { cek: ['Ya'], lama: ['Dicentang', 'Kosong'] }, foto: ['foto'] },
   uatsiap: { teks: ['siapkan', 'cek', 'kelompok', 'sumber', 'catatan'], tanggal: [], pilihan: { cek: ['Ya'] }, foto: [] }
 }
