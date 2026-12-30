@@ -60,6 +60,8 @@ function apply(list,hist=true){ // [{id,k,v}]
 function follow(id,a){const i=shown.indexOf(id),j=shown.indexOf(a);if(i>=0)cur.r=i;anc.r=j>=0?j:cur.r;paint()}
 
 /* tabel */
+let pdf=0 // versi PDF UAT di server, 0 kalau belum diunggah
+const alamatPdf=h=>`/uat-vclaim/dokumen.pdf?v=${pdf}${h?'#page='+h:''}`
 document.title=$('judul').textContent=T.nama;$('tip').textContent=T.tip;$('sz').hidden=!FOTO.length
 document.querySelector(`nav a[href="${{simrs:'/task-simrs',klikmedis:'/task-klikmedis',uat:'/uat-vclaim',uatsiap:'/uat-vclaim'}[TABEL]||'/'}"]`).setAttribute('aria-current','page')
 $('sub').hidden=!T.cek;for(const a of $('sub').children)if(a.pathname===location.pathname)a.setAttribute('aria-current','page')
@@ -73,7 +75,7 @@ function cell(r,c){const v=r?.[c.k]
  if(c.t==='o'||c.t==='w')return `<td><button tabindex="-1" class="st${v?' f':''}" style="--c:${warna(c,v)}">${esc(v)||'&nbsp;'}</button></td>`
  if(c.t==='c')return `<td>${r?`<button tabindex="-1" class="cb${v?' ya':''}" role="checkbox" aria-checked="${!!v}" aria-label="Sudah dicek">${v?'✓':''}</button>`:''}</td>`
  if(c.t==='d'){const l=c.k==='target'&&v&&v<today()&&!T.tutup.includes(r.status);return `<td class="d${l?' late':''}"${l?' title="Lewat target"':''}>${show(v)}</td>`}
- return `<td class="t">${link(v)}${c.k==='tugas'&&r&&DT.length?DT.some(d=>r[d.k])?'<button class="dt" tabindex="-1">Lihat detail</button>':can?'<button class="dt kosong" tabindex="-1">+ Detail</button>':'':''}</td>`}
+ return `<td class="t">${link(v)}${c.k==='skenario'&&pdf&&/^\d+$/.test(r?.hal||'')?`<a class="dt" tabindex="-1" href="${alamatPdf(r.hal)}" target="_blank" rel="noopener">Lihat PDF hal. ${r.hal}</a>`:''}${c.k==='tugas'&&r&&DT.length?DT.some(d=>r[d.k])?'<button class="dt" tabindex="-1">Lihat detail</button>':can?'<button class="dt kosong" tabindex="-1">+ Detail</button>':'':''}</td>`}
 function draw(){build();saring();const q=$('q').value.trim().toLowerCase(),f=$('fs').value,g=$('fm').value
  const hit=rows.filter(r=>(!g||r[T.saring[0]]===g)&&(!f||(T.cek?(f==='-')===!r.cek:(f==='-'?!T.tutup.includes(r.status):r.status===f)))&&(!q||[r.no,...TX.map(k=>C.find(c=>c.k===k).t==='d'?show(r[k]):r[k]),...DT.map(d=>r[d.k]||'')].join(' ').toLowerCase().includes(q)))
  shown=live&&can&&!q&&!f&&!g?[...hit.map(r=>[r.no,r.id]),...blanks].sort((a,b)=>a[0]-b[0]).map(x=>x[1]):hit.map(r=>r.id)
@@ -241,7 +243,7 @@ $('detail').onclose=()=>{simpanDetail();dId=null;W.focus({preventScroll:true})}
 addEventListener('resize',()=>dId&&DT.forEach(d=>tinggi(dIsi(d.k))))
 
 /* alat */
-function ask(t,p,fn){$('askt').textContent=t;$('askp').textContent=p;$('askyes').onclick=async()=>{$('askyes').disabled=true;try{await fn();$('ask').close()}catch(e){$('askp').textContent=bad(e)}finally{$('askyes').disabled=false}};$('ask').showModal()}
+function ask(t,p,fn,ya='Hapus'){$('askyes').textContent=ya;$('askt').textContent=t;$('askp').textContent=p;$('askyes').onclick=async()=>{$('askyes').disabled=true;try{await fn();$('ask').close()}catch(e){$('askp').textContent=ya==='Unggah'?e?.pesan||'PDF belum terunggah. Periksa koneksi, lalu coba lagi.':bad(e)}finally{$('askyes').disabled=false}};$('ask').showModal()}
 $('askno').onclick=()=>$('ask').close()
 $('del').onclick=()=>{const b=box(),x=shown.slice(b.a,b.b+1).map(i=>get(i)||{id:i,no:noBlank(i),kosong:1}).filter(r=>!r.kosong||r.no<akhir()).sort((a,b)=>b.no-a.no),isi=x.filter(r=>!r.kosong).reverse();if(!x.length)return
  const hapus=async()=>{for(const r of x){if(r.kosong){await sumber.hapusNomor(r.no);continue}await db.doc('keluhan/'+r.id).delete();srv.delete(r.id);undo=undo.map(o=>o.filter(y=>y.id!==r.id)).filter(o=>o.length)}draw()}
@@ -250,6 +252,12 @@ $('del').onclick=()=>{const b=box(),x=shown.slice(b.a,b.b+1).map(i=>get(i)||{id:
 $('fs').innerHTML=T.cek?'<option value="">Semua</option><option value="-">Belum dicek</option><option value="Ya">Sudah dicek</option>':'<option value="">Semua status</option><option value="-">Belum selesai</option>'+Object.keys(ST).map(s=>`<option>${s}</option>`).join('')
 $('fm').hidden=!T.saring;if(T.saring)$('fm').setAttribute('aria-label','Filter '+T.saring[0])
 $('q').oninput=$('fs').onchange=$('fm').onchange=()=>{cur.r=anc.r=0;draw()}
+if(TABEL==='uat'){
+ sumber.pdf.terima=v=>{pdf=v;$('pdf').hidden=!v;$('pdf').href=alamatPdf();$('pdfu').hidden=false;$('pdfu').textContent=v?'Ganti PDF':'Unggah PDF';if(live)draw()}
+ $('pdfu').onclick=()=>{$('pickpdf').value='';$('pickpdf').click()}
+ $('pickpdf').onchange=()=>{const f=$('pickpdf').files[0];if(!f)return;if(f.size>32*1048576)return warn('PDF maksimal 32 MB. Kecilkan dulu ukurannya, lalu coba lagi.')
+  ask(pdf?'Ganti PDF yang ada?':'Unggah PDF ini?','Situs ini terbuka tanpa login, jadi siapa saja yang tahu alamatnya bisa membuka PDF ini. Pastikan nama, nomor kartu, dan data pasien lain sudah disamarkan.',async()=>{$('askp').textContent='Mengunggah PDF. Jangan tutup halaman ini.';await sumber.pdf.unggah(f);warn()},'Unggah')}
+}
 const tema=()=>document.documentElement.dataset.theme==='dark',labelTema=()=>$('tema').textContent=tema()?'Mode terang':'Mode gelap';labelTema()
 $('tema').onclick=()=>{const t=tema()?'light':'dark';document.documentElement.dataset.theme=t;store.set('tema',t);labelTema()}
 $('sz').value=store.get('foto')||'110';if(!$('sz').value)$('sz').value='110'

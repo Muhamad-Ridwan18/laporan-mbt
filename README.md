@@ -35,6 +35,10 @@ Tidak ada login. Mengganti `KUNCI_LINK` mematikan link lama di semua perangkat.
 
 Selain Tugas, Status, Tanggal Selesai, dan PIC, halaman ini punya kolom Modul, Prioritas, dan Sumber. Penjelasan panjang (kondisi, masalah, alasan, hasil yang diharapkan, dan catatan developer) dibuka lewat "Lihat detail" di baris tugas.
 
+## PDF UAT
+
+Di tab UAT VClaim, "Unggah PDF" menyimpan satu dokumen (maksimal 32 MB) ke `DATA_DIR/uat.pdf`. Setelah itu tiap skenario punya tautan yang membuka PDF di halaman pada kolom Hal. PDF. PDF yang diganti disimpan 30 hari di `cadangan/foto`.
+
 ## Dipasang sebagai aplikasi
 
 Tombol "Pasang aplikasi" memasang situs ini di komputer atau HP dengan ikon sendiri (butuh HTTPS). Aplikasi selalu mengambil tampilan dan data dari server. Yang disimpan `sw.js` untuk dipakai tanpa koneksi hanya halaman pemberitahuan `luring.html`, bukan data atau foto.

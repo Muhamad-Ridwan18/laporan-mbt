@@ -101,3 +101,16 @@ test('checklist UAT: centang, foto, dan terpisah dari tabel lain', async () => {
   assert.equal((await minta('GET', '/foto/' + id, null, k)).status, 404)
   assert.equal(fs.readFileSync(path.join(dir, 'simrs.json'), 'utf8'), sebelum)
 })
+test('PDF UAT: tolak selain PDF, sajikan sebagian, simpan yang lama', async () => {
+  const k = await masuk(), P = Buffer.from('%PDF-1.4 isi pertama'), alamat = '/uat-vclaim/dokumen.pdf'
+  assert.equal((await minta('GET', alamat, null, k)).status, 404)
+  assert.equal((await minta('POST', '/api/pdf', PNG, k)).status, 415)
+  assert.equal((await minta('POST', '/api/pdf', P)).status, 401)
+  assert.equal((await minta('POST', '/api/pdf', P, k)).status, 200)
+  assert.equal((await minta('GET', alamat)).status, 401)
+  const a = await minta('GET', alamat, null, k); assert.equal(a.headers.get('content-type'), 'application/pdf'); assert.equal(await a.text(), P.toString())
+  const b = await minta('GET', alamat, null, k, { Range: 'bytes=0-4' }); assert.deepEqual([b.status, b.headers.get('content-range'), await b.text()], [206, `bytes 0-4/${P.length}`, '%PDF-'])
+  assert.equal((await minta('GET', alamat, null, k, { Range: 'bytes=999-' })).status, 416)
+  await minta('POST', '/api/pdf', Buffer.from('%PDF-1.4 kedua'), k)
+  assert.equal(fs.readdirSync(path.join(dir, 'cadangan/foto')).filter(f => f.endsWith('.pdf')).length, 1)
+})

@@ -85,6 +85,8 @@ export function buatServer({ data, kunci = '', aman = true }) {
   const isiTabel = Object.fromEntries(Object.keys(TABEL).map(n => [n, new Map(Object.entries(baca(path.join(data, n + '.json'), {})))]))
   const fPilihan = path.join(data, 'pilihan.json')
   let website = baca(fPilihan, { website: ['KLIKMEDIS', 'KLIKSIMPUS', 'V3 KLIKMEDIS'] }).website
+  // Dokumen PDF UAT disimpan di DATA_DIR, bukan di repo. Nilainya 0 kalau belum ada.
+  const fPdf = path.join(data, 'uat.pdf'), versiPdf = () => { try { return Math.round(fs.statSync(fPdf).mtimeMs) } catch { return 0 } }
   const pendengar = new Set(), COOKIE = aman ? '__Host-akses' : 'akses'
 
   function simpan(nama, baru) {
@@ -146,7 +148,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
       const nama = alamat.searchParams.get('tabel') || 'keluhan'
       if (!Object.hasOwn(TABEL, nama)) throw new Galat(404, 'Tabel tidak ditemukan.')
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
-      res.write(`retry: 3000\nevent: versi\ndata: "${VERSI}"\n\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\nevent: semua\ndata: ${JSON.stringify(Object.fromEntries(isiTabel[nama]))}\n\n`)
+      res.write(`retry: 3000\nevent: versi\ndata: "${VERSI}"\n\nevent: pilihan\ndata: ${JSON.stringify(website)}\n\n${nama === 'uat' ? `event: pdf\ndata: ${versiPdf()}\n\n` : ''}event: semua\ndata: ${JSON.stringify(Object.fromEntries(isiTabel[nama]))}\n\n`)
       const p = { res, nama }; pendengar.add(p); res.on('close', () => pendengar.delete(p)); return
     }
     if (url === '/api/pilihan' && (m === 'POST' || m === 'DELETE')) {
@@ -184,6 +186,23 @@ export function buatServer({ data, kunci = '', aman = true }) {
       const b = await badan(req, MAKS_FOTO), e = jenisFoto(b)
       if (!e) throw new Galat(415, 'Gunakan gambar PNG, JPG, WEBP, atau GIF.')
       const baru = crypto.randomBytes(16).toString('hex'); await fs.promises.writeFile(path.join(dirFoto, `${baru}.${e}`), b, { mode: 0o600 }); return kirim(res, 200, { id: baru })
+    }
+    if (m === 'POST' && url === '/api/pdf') {
+      const b = await badan(req, MAKS_FOTO)
+      if (b.toString('latin1', 0, 5) !== '%PDF-') throw new Galat(415, 'File ini bukan PDF.')
+      const tmp = fPdf + '.tmp'; await fs.promises.writeFile(tmp, b, { mode: 0o600 })
+      // PDF sebelumnya disimpan 30 hari di cadangan/foto, sama seperti foto yang dihapus.
+      if (versiPdf()) { const ke = path.join(dirBuang, `uat-${Date.now()}.pdf`); fs.renameSync(fPdf, ke); fs.utimesSync(ke, new Date(), new Date()) }
+      fs.renameSync(tmp, fPdf); kabari('uat', 'pdf', versiPdf()); return kirim(res, 200, { versi: versiPdf() })
+    }
+    if (m === 'GET' && url === '/uat-vclaim/dokumen.pdf') {
+      if (!versiPdf()) throw new Galat(404, 'PDF belum diunggah.')
+      const n = fs.statSync(fPdf).size, p = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''), a = p ? +p[1] : 0, z = p && p[2] ? Math.min(+p[2], n - 1) : n - 1
+      if (a > z) { res.writeHead(416, { 'Content-Range': `bytes */${n}` }); return res.end() }
+      // Penampil PDF bawaan browser tidak jalan dengan CSP halaman yang ketat.
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
+      res.writeHead(p ? 206 : 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="uat-vclaim.pdf"', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'Content-Length': z - a + 1, ...(p ? { 'Content-Range': `bytes ${a}-${z}/${n}` } : {}) })
+      return void fs.createReadStream(fPdf, { start: a, end: z }).on('error', () => res.destroy()).pipe(res)
     }
     const foto = /^\/(?:api\/)?foto\/([a-f0-9]{32})$/.exec(url)?.[1]
     if (foto && m === 'DELETE' && url.startsWith('/api/')) {
