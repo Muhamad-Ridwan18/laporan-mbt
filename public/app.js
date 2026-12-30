@@ -254,6 +254,12 @@ $('fm').hidden=!T.saring;if(T.saring)$('fm').setAttribute('aria-label','Filter '
 $('q').oninput=$('fs').onchange=$('fm').onchange=()=>{cur.r=anc.r=0;draw()}
 if(TABEL==='uat'){
  sumber.pdf.terima=v=>{pdf=v;$('pdf').hidden=!v;$('pdf').href=alamatPdf();$('pdfu').hidden=false;$('pdfu').textContent=v?'Ganti PDF':'Unggah PDF';if(live)draw()}
+ // PDF dibuka di modal. HP tidak bisa menampilkan PDF di dalam halaman, jadi di sana tetap lewat tab baru.
+ const modal=navigator.pdfViewerEnabled!==false&&!/iPhone|iPad|iPod|Android/.test(navigator.userAgent)&&!(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)
+ addEventListener('click',e=>{const a=e.target.closest?.('a[href^="/uat-vclaim/dokumen.pdf"]');if(!a||a.id==='pvn'||!modal||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault()
+  const h=a.getAttribute('href'),r=get(a.closest('tr')?.dataset.id),f=document.createElement('iframe');$('pvt').textContent=r?`${r.kode} ${r.skenario} (hal. ${r.hal})`:'PDF UAT VClaim';$('pvn').href=h;f.src=h;f.title='PDF UAT VClaim';$('pvi').replaceChildren(f);$('pv').showModal()})
+ $('pvc').onclick=()=>$('pv').close();$('pv').onclick=e=>{if(e.target===$('pv'))$('pv').close()}
+ $('pv').onclose=()=>{$('pvi').replaceChildren();W.focus({preventScroll:true})}
  $('pdfu').onclick=()=>{$('pickpdf').value='';$('pickpdf').click()}
  $('pickpdf').onchange=()=>{const f=$('pickpdf').files[0];if(!f)return;if(f.size>32*1048576)return warn('PDF maksimal 32 MB. Kecilkan dulu ukurannya, lalu coba lagi.')
   ask(pdf?'Ganti PDF yang ada?':'Unggah PDF ini?','Situs ini terbuka tanpa login, jadi siapa saja yang tahu alamatnya bisa membuka PDF ini. Pastikan nama, nomor kartu, dan data pasien lain sudah disamarkan.',async()=>{$('askp').textContent='Mengunggah PDF. Jangan tutup halaman ini.';await sumber.pdf.unggah(f);warn()},'Unggah')}

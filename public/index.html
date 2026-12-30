@@ -47,13 +47,15 @@ tr.done{--rb:light-dark(#e9f7ee,#15291e)!important}
 .th img{position:absolute;left:50%;top:50%;width:var(--w,100%);transform:translate(-50%,-50%) rotate(var(--r,0deg));max-width:none}
 .add{border:0;background:none;color:var(--sel);padding:4px 0;min-height:28px;visibility:hidden}
 td:hover>.ph .add,td.cur .add,tr.real .ph:not(:has(.th)) .add{visibility:visible}
-.bar .tb{display:inline-block;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px 12px;text-decoration:none}
+.tb{display:inline-block;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px 12px;text-decoration:none}
 .dt{display:block;width:max-content;border:0;background:none;color:var(--sel);padding:4px 0 0;min-height:28px;text-decoration:underline;text-underline-offset:3px}
 td:has(.dt){position:relative}.dt.kosong{display:none;position:absolute;right:4px;bottom:4px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 8px;text-decoration:none}td.cur .dt.kosong{display:block}
 #detail{width:min(780px,calc(100vw - 20px));max-height:calc(100dvh - 32px);border-radius:10px;padding:0;overflow:auto}#detail::backdrop{background:#0009}
 #detail header{position:sticky;top:0;display:flex;gap:16px;align-items:flex-start;padding:18px 20px 12px;background:var(--bg);border-bottom:1px solid var(--line)}#detail header div{flex:1}#detail h2{margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}#dm{margin:6px 0 0;color:var(--soft)}
 #dform{display:flex;flex-wrap:wrap;gap:16px;padding:16px 20px}#dform label{flex:1 1 100%;font-weight:700;font-size:14px}#dform .pendek{flex:1 1 200px}
 #dform textarea,#dform input{display:block;width:100%;margin-top:4px;padding:9px 11px;min-height:42px;border:1px solid var(--line);border-radius:6px;background:var(--alt);font-weight:400;font-size:16px;line-height:1.5;resize:none;overflow:hidden}
+#pv{width:min(1200px,calc(100vw - 24px));height:calc(100dvh - 24px);max-width:none;max-height:none;border-radius:10px;padding:0;overflow:hidden}#pv[open]{display:flex;flex-direction:column}#pv::backdrop{background:#000a}
+#pv header{display:flex;gap:8px;align-items:center;padding:10px 12px 10px 18px}#pv h2{flex:1;margin:0;font-size:17px;line-height:1.3;max-height:2.6em;overflow:hidden}#pvi{flex:1;min-height:0;background:#3c3c3c}#pvi iframe{display:block;width:100%;height:100%;border:0}
 #dnote{margin:0;padding:0 20px 16px;color:var(--soft);font-size:14px}
 #ed{position:absolute;z-index:6;margin:0;border:2px solid var(--sel);border-radius:0;outline:0;background:var(--bg);padding:6px;resize:none;font-size:16px;box-shadow:0 3px 12px #0004}
 #pop{position:absolute;z-index:7;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 20px #0005;max-height:290px;overflow:auto;min-width:180px}
@@ -90,5 +92,6 @@ dialog{border:0;color:var(--ink);background:var(--bg)}
 <dialog id="view" aria-label="Foto"><div class="acts"><span id="vcap"></span><button id="vprev" aria-label="Foto sebelumnya">‹</button><button id="vnext" aria-label="Foto berikutnya">›</button><button id="vout" aria-label="Perkecil">−</button><button id="vin" aria-label="Perbesar">+</button><button id="vrot">Putar</button><button id="vdel">Hapus foto</button><button id="vclose">Tutup</button></div><div id="stage"><img id="vimg" alt=""></div></dialog>
 <dialog id="ask"><h2 id="askt"></h2><p id="askp"></p><div><button id="askno">Batal</button><button id="askyes">Hapus</button></div></dialog>
 <dialog id="detail" aria-labelledby="dt"><header><div><h2 id="dt"></h2><p id="dm"></p></div><button id="dclose">Tutup</button></header><form id="dform"></form><p id="dnote" role="status"></p></dialog>
+<dialog id="pv" aria-labelledby="pvt"><header><h2 id="pvt"></h2><a id="pvn" class="tb" target="_blank" rel="noopener">Tab baru</a><button id="pvc">Tutup</button></header><div id="pvi"></div></dialog>
 <dialog id="cara" aria-labelledby="carat"><h2 id="carat">Pasang aplikasi</h2><p id="carap"></p><div><button id="caraok">Mengerti</button></div></dialog>
 <script src="/data.js"></script><script src="/app.js"></script><script src="/pasang.js"></script></body></html>

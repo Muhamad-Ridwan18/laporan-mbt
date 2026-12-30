@@ -125,7 +125,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
   async function layani(req, res) {
     const alamat = new URL(req.url, 'http://x'), url = alamat.pathname, m = req.method
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Robots-Tag', 'noindex')
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     if (aman) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     const masuk = boleh(req)
 
@@ -200,8 +200,8 @@ export function buatServer({ data, kunci = '', aman = true }) {
       const n = fs.statSync(fPdf).size, p = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''), a = p ? +p[1] : 0, z = p && p[2] ? Math.min(+p[2], n - 1) : n - 1
       if (a > z) { res.writeHead(416, { 'Content-Range': `bytes */${n}` }); return res.end() }
       // Penampil PDF bawaan browser tidak jalan dengan CSP halaman yang ketat.
-      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
-      res.writeHead(p ? 206 : 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="uat-vclaim.pdf"', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'Content-Length': z - a + 1, ...(p ? { 'Content-Range': `bytes ${a}-${z}/${n}` } : {}) })
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'"); res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+      res.writeHead(p ? 206 : 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="uat-vclaim.pdf"', 'Cache-Control': alamat.searchParams.has('v') ? 'private, max-age=86400' : 'private, no-store', 'Accept-Ranges': 'bytes', 'Content-Length': z - a + 1, ...(p ? { 'Content-Range': `bytes ${a}-${z}/${n}` } : {}) })
       return void fs.createReadStream(fPdf, { start: a, end: z }).on('error', () => res.destroy()).pipe(res)
     }
     const foto = /^\/(?:api\/)?foto\/([a-f0-9]{32})$/.exec(url)?.[1]
