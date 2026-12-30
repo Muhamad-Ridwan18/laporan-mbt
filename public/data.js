@@ -1,6 +1,6 @@
 try { if (localStorage.getItem('tema') === 'dark') document.documentElement.dataset.theme = 'dark' } catch {}
 // Penghubung antara tabel (app.js) dan server.
-const TABEL = { '/task-simrs': 'simrs', '/task-klikmedis': 'klikmedis' }[location.pathname] || 'keluhan'
+const TABEL = { '/task-simrs': 'simrs', '/task-klikmedis': 'klikmedis', '/uat-vclaim': 'uat', '/uat-vclaim/persiapan': 'uatsiap' }[location.pathname] || 'keluhan'
 const sumber = (() => {
   async function minta(cara, url, isi, tipe) {
     const r = await fetch(url, { method: cara, headers: { 'X-Laporan': '1', ...(isi ? { 'Content-Type': tipe || 'application/json' } : {}) }, body: isi && !tipe ? JSON.stringify(isi) : isi })

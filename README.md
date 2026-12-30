@@ -1,6 +1,6 @@
 # Laporan keluhan faskes
 
-Tiga halaman terpisah dengan data sendiri-sendiri: keluhan faskes (`/`), Task SIMRS (`/task-simrs`), dan Task Klikmedis (`/task-klikmedis`).
+Halaman terpisah dengan data sendiri-sendiri: keluhan faskes (`/`), Task SIMRS (`/task-simrs`), Task Klikmedis (`/task-klikmedis`), dan checklist UAT VClaim (`/uat-vclaim`, dengan daftar persiapan di `/uat-vclaim/persiapan`).
 
 Tabel pencatatan keluhan faskes yang diisi seperti spreadsheet, dengan foto before dan after ukuran asli. Tanpa dependensi, hanya butuh Node 18 ke atas.
 
@@ -27,7 +27,7 @@ Di server, letakkan aplikasi di belakang proxy HTTPS (misalnya nginx) yang mengi
 
 ## Data
 
-Semua data ada di `DATA_DIR` dan tidak pernah masuk repo ini. Foto bisa memuat data pasien. Tiap halaman punya file sendiri: `keluhan.json`, `simrs.json`, dan `klikmedis.json`. Salinannya dibuat setiap hari di `DATA_DIR/cadangan` dan disimpan 30 hari. Baris yang dihapus dicatat di `cadangan/terhapus.jsonl`, dan foto yang dihapus disimpan 30 hari di `cadangan/foto`. Semua itu ada di server yang sama, jadi cadangkan juga seluruh `DATA_DIR` secara berkala.
+Semua data ada di `DATA_DIR` dan tidak pernah masuk repo ini. Foto bisa memuat data pasien. Tiap halaman punya file sendiri: `keluhan.json`, `simrs.json`, `klikmedis.json`, `uat.json`, dan `uatsiap.json`. Salinannya dibuat setiap hari di `DATA_DIR/cadangan` dan disimpan 30 hari. Baris yang dihapus dicatat di `cadangan/terhapus.jsonl`, dan foto yang dihapus disimpan 30 hari di `cadangan/foto`. Semua itu ada di server yang sama, jadi cadangkan juga seluruh `DATA_DIR` secara berkala.
 
 Tidak ada login. Mengganti `KUNCI_LINK` mematikan link lama di semua perangkat.
 

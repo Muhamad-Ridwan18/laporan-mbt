@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Laporan keluhan faskes",
   "short_name": "Laporan",
-  "description": "Pencatatan keluhan faskes, Task SIMRS, dan Task Klikmedis",
+  "description": "Pencatatan keluhan faskes, Task SIMRS, Task Klikmedis, dan UAT VClaim",
   "lang": "id",
   "start_url": "/",
   "scope": "/",
@@ -17,6 +17,7 @@
   "shortcuts": [
     { "name": "Keluhan faskes", "url": "/" },
     { "name": "Task SIMRS", "url": "/task-simrs" },
-    { "name": "Task Klikmedis", "url": "/task-klikmedis" }
+    { "name": "Task Klikmedis", "url": "/task-klikmedis" },
+    { "name": "UAT VClaim", "url": "/uat-vclaim" }
   ]
 }

@@ -6,10 +6,11 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const PUBLIK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
-const TUGAS = { teks: ['tugas', 'status', 'selesai', 'pic'], tanggal: ['selesai'], status: ['', 'Belum', 'On Progress', 'Sudah'], foto: [] }
+// pilihan: kolom yang isinya hanya boleh salah satu dari daftar (atau kosong).
+const TUGAS = { teks: ['tugas', 'status', 'selesai', 'pic'], tanggal: ['selesai'], pilihan: { status: ['Belum', 'On Progress', 'Sudah'] }, foto: [] }
 // Task SIMRS juga menampung permintaan client, lengkap dengan penjelasannya.
 const SIMRS = {
-  ...TUGAS, prioritas: ['', 'High', 'Medium', 'Low'],
+  ...TUGAS, pilihan: { ...TUGAS.pilihan, prioritas: ['High', 'Medium', 'Low'] },
   teks: [...TUGAS.teks, 'modul', 'prioritas', 'sumber', 'diajukan', 'jenis', 'kondisi', 'masalah', 'alasan', 'hasil', 'catatan'], tanggal: ['selesai', 'diajukan']
 }
 // Tiap tabel punya file sendiri di DATA_DIR, jadi datanya tidak bercampur.
@@ -17,11 +18,15 @@ const TABEL = {
   keluhan: {
     teks: ['tanggal', 'faskes', 'pelapor', 'masalah', 'website', 'pic', 'status', 'mulai', 'target', 'selesai', 'catatan', 'update'],
     tanggal: ['tanggal', 'mulai', 'target', 'selesai'], foto: ['before', 'after'],
-    status: ['', 'Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan']
+    pilihan: { status: ['Baru', 'Diverifikasi', 'Dalam Pengerjaan', 'Menunggu Faskes', 'Selesai', 'Dibatalkan'] }
   },
   simrs: SIMRS,
-  klikmedis: TUGAS
+  klikmedis: TUGAS,
+  // Checklist UAT VClaim: skenario uji dan daftar persiapannya.
+  uat: { teks: ['kode', 'skenario', 'siapkan', 'cek', 'lama', 'harapan', 'analisis', 'modul', 'hal', 'catatan'], tanggal: [], pilihan: { cek: ['Ya'], lama: ['Dicentang', 'Kosong'] }, foto: ['foto'] },
+  uatsiap: { teks: ['siapkan', 'cek', 'kelompok', 'sumber', 'catatan'], tanggal: [], pilihan: { cek: ['Ya'] }, foto: [] }
 }
+const HALAMAN = ['/', '/task-simrs', '/task-klikmedis', '/uat-vclaim', '/uat-vclaim/persiapan']
 const JENIS = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
 // Berkas untuk memasang situs sebagai aplikasi. Tidak memuat data, jadi boleh dibuka tanpa kunci.
 const APLIKASI = {
@@ -61,8 +66,7 @@ function periksa(isi, t) {
     if (t.teks.includes(k)) {
       if (typeof v !== 'string' || v.length > 10000) throw new Galat(400, `Isi ${k} tidak valid.`)
       if (t.tanggal.includes(k) && v && !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Galat(400, 'Tanggal tidak valid.')
-      if (k === 'status' && !t.status.includes(v)) throw new Galat(400, 'Status tidak valid.')
-      if (k === 'prioritas' && !t.prioritas.includes(v)) throw new Galat(400, 'Prioritas tidak valid.')
+      if (v && t.pilihan[k]?.includes(v) === false) throw new Galat(400, `Isi ${k} tidak valid.`)
       hasil[k] = v
     } else if (t.foto.includes(k)) {
       if (!Array.isArray(v) || v.length > 100 || v.some(p => !/^[a-f0-9]{32}$/.test(p?.id))) throw new Galat(400, 'Daftar foto tidak valid.')
@@ -124,7 +128,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
 
     if (m === 'GET' && url === '/sehat') return kirim(res, 200, { ok: true })
     if (m === 'GET' && url === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nDisallow: /\n') }
-    if (m === 'GET' && ['/', '/task-simrs', '/task-klikmedis'].includes(url)) return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html; charset=utf-8')
+    if (m === 'GET' && HALAMAN.includes(url)) return file(res, masuk ? 'index.html' : 'tutup.html', 'text/html; charset=utf-8')
     if (kunci && m === 'GET' && url.startsWith('/b/') && samaKunci(url.slice(3))) {
       res.writeHead(303, { Location: '/', 'Cache-Control': 'no-store', 'Set-Cookie': `${COOKIE}=${izin}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${aman ? '; Secure' : ''}` }); return res.end()
     }
@@ -151,7 +155,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
       if (baru.length > 100) throw new Galat(400, 'Pilihan maksimal 100.')
       tulisAman(fPilihan, JSON.stringify({ website: baru })); website = baru; kabari('keluhan', 'pilihan', website); return kirim(res, 200, website)
     }
-    const [, nama, id, urut] = /^\/api\/(keluhan|simrs|klikmedis)\/(?:nomor\/(\d{1,6})$|([a-z0-9]{1,40})$)/.exec(url)?.map((v, i, a) => [v, a[1], a[3], +a[2] || 0][i]) || []
+    const [, nama, id, urut] = /^\/api\/(keluhan|simrs|klikmedis|uatsiap|uat)\/(?:nomor\/(\d{1,6})$|([a-z0-9]{1,40})$)/.exec(url)?.map((v, i, a) => [v, a[1], a[3], +a[2] || 0][i]) || []
     const tabel = TABEL[nama], isian = isiTabel[nama]
     if (id && (m === 'PUT' || m === 'PATCH')) {
       const mentah = await json(req), isi = periksa(mentah, tabel), kini = isiTabel[nama], ada = kini.get(id)
@@ -182,7 +186,7 @@ export function buatServer({ data, kunci = '', aman = true }) {
     }
     const foto = /^\/(?:api\/)?foto\/([a-f0-9]{32})$/.exec(url)?.[1]
     if (foto && m === 'DELETE' && url.startsWith('/api/')) {
-      if ([...isiTabel.keluhan.values()].some(k => [...k.before, ...k.after].some(p => p.id === foto))) throw new Galat(409, 'Foto masih dipakai.')
+      if (Object.entries(TABEL).some(([n, t]) => t.foto.some(f => [...isiTabel[n].values()].some(k => k[f]?.some(p => p.id === foto))))) throw new Galat(409, 'Foto masih dipakai.')
       hapusFoto(foto); return kirim(res, 200, { ok: true })
     }
     if (foto && m === 'GET') {
